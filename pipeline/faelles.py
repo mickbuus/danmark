@@ -38,7 +38,7 @@ class By:
 def argumenter(beskrivelse):
     ap = argparse.ArgumentParser(description=beskrivelse)
     ap.add_argument('--by', default='aalborg')
-    ap.add_argument('--kun', help='kun én celle, fx 2,1')
+    ap.add_argument('--kun', help='kun disse celler, fx 2,1 eller "2,1 3,1"')
     ap.add_argument('--forfra', action='store_true', help='lav også celler om, der allerede findes')
     return ap
 

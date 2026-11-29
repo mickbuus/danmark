@@ -210,7 +210,7 @@
     tegnede = [];
     let foelgTil = null;
     const nat = moerke();
-    if (lys) lys.style.opacity = (nat * .62).toFixed(3);
+    if (lys) lys.style.opacity = (nat * .38).toFixed(3);
     if (viser.world.getItemCount()) {
       const nu = nuTid();
       const skala = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));   // skærmpixels pr. kortpixel

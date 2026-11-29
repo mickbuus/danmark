@@ -76,6 +76,28 @@ def tilpas(ny, gl, ok):
     return cv2.remap(ny, xx + felt[..., 0], yy + felt[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
+def blaagroen(billede):
+    """Pixels i vandfladens farve."""
+    ref = cv2.cvtColor(vand(0, 0, 64, 64).mean((0, 1), keepdims=True).astype(np.uint8), cv2.COLOR_BGR2LAB)[0, 0].astype(np.int16)
+    d = np.abs(cv2.cvtColor(billede, cv2.COLOR_BGR2LAB).astype(np.int16) - ref)
+    return (d[..., 0] < 45) & (d[..., 1] < 14) & (d[..., 2] < 14)
+
+
+def laeg_vand(kort, raa_maske):
+    """Læg den faste vandflade ind. Fotoets vandkant bestemmer, hvor der er vand - modellen kan finde på at
+    tegne huse ude i fjorden, og de skal dækkes. Lige ved kajen (få pixels) følger vandet dog modellens egen
+    tegnede kant, så kaj og vand mødes uden hak og lyse rande."""
+    h, w = kort.shape[:2]
+    naer = cv2.dilate(raa_maske, np.ones((41, 41), np.uint8)) > 0
+    m = ((raa_maske > 0) | (blaagroen(kort) & naer)).astype(np.uint8)
+    n, maerker = cv2.connectedComponents(m, connectivity=4)
+    med = np.zeros(n, bool); med[np.unique(maerker[raa_maske > 0])] = True; med[0] = False
+    maske = cv2.morphologyEx(med[maerker].astype(np.uint8) * 255, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
+    cv2.imwrite(str(by.ud / 'vand-tegnet.png'), maske)
+    a = (cv2.GaussianBlur(maske, (0, 0), 1.2).astype(np.float32) / 255)[..., None]
+    return (kort * (1 - a) + vand(0, 0, w, h).astype(np.float32) * a).astype(np.uint8)
+
+
 rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
 
 
@@ -124,11 +146,9 @@ for k, r in by.celler():
     godt[y:y + C, x:x + C] = np.where(skarp[..., 0] > .5, ny_ok, gl_ok & findes)
     lagt[y:y + C, x:x + C] = True; antal += 1
 
-maske = vandmaske
-if maske is not None and args.kilde == 'tegnet':
-    # Træk masken lidt ind og gør overgangen blød, så modellens egen tegning af kajkanten bliver stående.
-    a = (cv2.GaussianBlur(cv2.erode(maske, np.ones((17, 17), np.uint8)), (0, 0), 5).astype(np.float32) / 255)[..., None]
-    kort = (kort * (1 - a) + vand(0, 0, by.bredde, by.hoejde).astype(np.float32) * a).astype(np.uint8)
+if vandmaske is not None and args.kilde == 'tegnet':
+    cv2.imwrite(str(by.ud / 'kort-uden-vand.png'), kort)
+    kort = laeg_vand(kort, vandmaske)
 navn = 'kort' if args.kilde == 'tegnet' else args.kilde
 cv2.imwrite(str(by.ud / f'{navn}.png'), kort)
 cv2.imwrite(str(by.ud / f'{navn}.jpg'), cv2.resize(kort, None, fx=.4, fy=.4, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])

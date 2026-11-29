@@ -45,3 +45,31 @@ def ret(raa, tegnet):
     ud = cv2.remap(tegnet, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
     gyldig = (mx >= 2) & (my >= 2) & (mx <= w - 3) & (my <= h - 3)
     return ud, gyldig
+
+
+def _kanter(b, n):
+    g = cv2.GaussianBlur(cv2.cvtColor(b, cv2.COLOR_BGR2GRAY), (0, 0), 3).astype(np.float32)
+    k = cv2.magnitude(cv2.Sobel(g, cv2.CV_32F, 1, 0), cv2.Sobel(g, cv2.CV_32F, 0, 1))
+    return cv2.resize(k, (n, n), interpolation=cv2.INTER_AREA)
+
+
+def maal(raa, tegnet, er_vand):
+    """Hvor tro er tegningen mod fotoet? -> {lighed, flytning}
+    lighed: hvor godt tegningens kanter følger fotoets på land (1 = ens, 0 = intet til fælles). Lave tal
+            betyder, at modellen har digtet.
+    flytning: hvor langt modellen har skubbet indholdet (pixels, median). Store tal efterlader huller i kanten."""
+    h = raa.shape[0]
+    f = flytning(raa, tegnet)
+    rettet, _ = ret(raa, tegnet)
+    land = cv2.dilate(er_vand.astype(np.uint8), np.ones((61, 61), np.uint8)) == 0
+    l8 = cv2.resize(land.astype(np.uint8), (h // 8, h // 8), interpolation=cv2.INTER_NEAREST) > 0
+    a, b = _kanter(raa, h // 8), _kanter(rettet, h // 8)
+    lighed = float(np.corrcoef(a[l8], b[l8])[0, 1]) if l8.sum() > 200 else 1.0
+    return {'lighed': round(lighed, 3), 'flytning': round(float(np.median(np.hypot(f[..., 0], f[..., 1]))), 1)}
+
+
+LIGHED_MIN, FLYTNING_MAX = 0.3, 60
+
+
+def godkendt(m):
+    return m['lighed'] >= LIGHED_MIN and m['flytning'] <= FLYTNING_MAX
