@@ -30,14 +30,18 @@ def flytning(raa, tegnet):
     forrettet = cv2.remap(tegnet, xx + grund[..., 0], yy + grund[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     rest = _dis.calc(_graa(raa), _graa(forrettet), None)
     rest = np.dstack([cv2.medianBlur(np.ascontiguousarray(rest[..., i]), 5) for i in (0, 1)])
-    rest = cv2.GaussianBlur(rest, (0, 0), 24)
-    rest = np.clip(rest, -30, 30)
+    rest = np.clip(cv2.GaussianBlur(rest, (0, 0), 36), -16, 16)
     return (grund + rest).astype(np.float32)
 
 
 def ret(raa, tegnet):
+    """-> (rettet billede, gyldig-maske). Masken er False dér, hvor rettelsen måtte hente indhold uden for
+    tegningen; de steder skal dækkes af nabocellen."""
     h, w = raa.shape[:2]
     f = flytning(raa, tegnet)
     yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    mx, my = xx + f[..., 0], yy + f[..., 1]
     # rest-feltet er målt i det forrettede billede; for små rester er summen en god tilnærmelse
-    return cv2.remap(tegnet, xx + f[..., 0], yy + f[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    ud = cv2.remap(tegnet, mx, my, cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
+    gyldig = (mx >= 2) & (my >= 2) & (mx <= w - 3) & (my <= h - 3)
+    return ud, gyldig

@@ -10,6 +10,9 @@ Resultat: out/<by>/kort.png og en lille kort.jpg til gennemsyn.
 import numpy as np, cv2
 from faelles import By, argumenter, vand
 from ret import ret
+import ret as _ret
+from pathlib import Path
+RET_FIL = Path(_ret.__file__)
 
 ap = argumenter(__doc__); ap.add_argument('--kilde', default='tegnet')
 args = ap.parse_args(); by = By(args.by)
@@ -17,11 +20,15 @@ C, O = by.celle, by.overlap
 KANT = O // 4
 
 
-def snit(forskel):
-    """Billigste vej fra øverst til nederst gennem en stribe (rækker x O). Giver kolonnen pr. række."""
+def snit(forskel, ny_ok, gl_ok):
+    """Billigste vej fra øverst til nederst gennem en stribe (rækker x O). Giver kolonnen pr. række.
+    Til venstre for snittet bruges det gamle, til højre det nye - så snittet skal ligge, hvor begge har indhold."""
     h, w = forskel.shape
     pris = forskel.copy()
-    pris[:, :KANT] = pris[:, w - KANT:] = 1e12  # hold snittet væk fra stribens kanter, så overgangen kan være blød
+    pris[:, :KANT] += 1e4; pris[:, w - KANT:] += 1e4  # hold helst snittet væk fra stribens kanter, så overgangen kan være blød
+    mangler_ny = np.cumsum((~ny_ok)[:, ::-1], 1)[:, ::-1]                     # ugyldige nye pixels til højre for snittet
+    mangler_gl = np.c_[np.zeros((h, 1)), np.cumsum(~gl_ok, 1)[:, :-1]]         # ugyldige gamle pixels til venstre for snittet
+    pris += 1e6 * (mangler_ny + mangler_gl)
     for y in range(1, h):
         f = pris[y - 1]
         pris[y] += np.minimum(f, np.minimum(np.r_[np.inf, f[:-1]], np.r_[f[1:], np.inf]))
@@ -41,24 +48,32 @@ _dis = cv2.DISOpticalFlow_create(cv2.DISOPTICAL_FLOW_PRESET_MEDIUM)
 UDLOEB = 220    # så langt ind i cellen klinger tilpasningen til naboen ud
 
 
-def tilpas(ny, gl, findes):
+def tilpas(ny, gl, ok):
     """Træk den nye celle det sidste stykke på plads efter det, der allerede ligger i overlappet.
-    Bruges til de få pixels, cellerne stadig er uenige om (fx hvor to forskellige fotos mødes)."""
+    Bruges til de få pixels, cellerne stadig er uenige om (fx hvor to forskellige fotos mødes).
+    `ok` er de pixels, hvor både den nye celle og det gamle har rigtigt indhold."""
     felt, vaegt = np.zeros((C, C, 2), np.float32), np.zeros((C, C, 1), np.float32)
     graa = lambda b: cv2.cvtColor(b, cv2.COLOR_BGR2GRAY)
     udloeb = np.clip(1 - (np.arange(C, dtype=np.float32) - O) / UDLOEB, 0, 1)      # 1 i overlappet, 0 længere inde
-    if findes[:, :O].all():
-        f = cv2.GaussianBlur(_dis.calc(graa(gl[:, :O]), graa(ny[:, :O]), None), (0, 0), 10)
-        hel = np.repeat(cv2.GaussianBlur(f[:, O - 24:].mean(1, keepdims=True), (0, 0), 10), C, 1); hel[:, :O] = f
+
+    def maalt(a, b, m):      # glat flytning fra a til b, kun regnet ud fra pixels med rigtigt indhold
+        f = _dis.calc(graa(a), graa(b), None); m = m.astype(np.float32)[..., None]
+        return cv2.GaussianBlur(f * m, (0, 0), 20) / np.maximum(cv2.GaussianBlur(m, (0, 0), 20)[..., None], .05)
+
+    if ok[:, :O].mean() > .3:
+        f = maalt(gl[:, :O], ny[:, :O], ok[:, :O])
+        kant = cv2.GaussianBlur(f[:, O - 32:].mean(1, keepdims=True), (1, 0), 40, sigmaY=40)   # meget rolig på langs
+        hel = np.repeat(kant, C, 1); hel[:, :O] = f
         w = np.repeat(udloeb[None, :, None], C, 0); felt += hel * w; vaegt += w
-    if findes[:O, :].all():
-        f = cv2.GaussianBlur(_dis.calc(graa(gl[:O, :]), graa(ny[:O, :]), None), (0, 0), 10)
-        hel = np.repeat(cv2.GaussianBlur(f[O - 24:, :].mean(0, keepdims=True), (0, 0), 10), C, 0); hel[:O, :] = f
+    if ok[:O, :].mean() > .3:
+        f = maalt(gl[:O, :], ny[:O, :], ok[:O, :])
+        kant = cv2.GaussianBlur(f[O - 32:, :].mean(0, keepdims=True), (0, 1), 40, sigmaY=0.1)
+        hel = np.repeat(kant, C, 0); hel[:O, :] = f
         w = np.repeat(udloeb[:, None, None], C, 1); felt += hel * w; vaegt += w
     if not vaegt.any(): return ny
-    felt = np.clip(felt / np.maximum(vaegt, 1), -24, 24)
+    felt = cv2.GaussianBlur(np.clip(felt / np.maximum(vaegt, 1), -16, 16), (0, 0), 6)
     yy, xx = np.mgrid[0:C, 0:C].astype(np.float32)
-    return cv2.remap(ny, xx + felt[..., 0], yy + felt[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+    return cv2.remap(ny, xx + felt[..., 0], yy + felt[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
 
 rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
@@ -67,32 +82,36 @@ rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
 def hent_celle(k, r):
     """Den tegnede celle, rettet på plads efter sit rå foto (gemmes, så det kun regnes én gang)."""
     f, g, raa = by.fil(by.ud / args.kilde, k, r), by.fil(rettet, k, r), by.fil(by.raa, k, r)
-    if args.kilde != 'tegnet': return cv2.imread(str(f))
-    if g.exists() and g.stat().st_mtime >= f.stat().st_mtime: return cv2.imread(str(g))
-    x, y = by.hjoerne(k, r)
-    er_vand = vandmaske is not None and (vandmaske[y:y + C, x:x + C] > 0).mean() > .5
-    ud = cv2.imread(str(f)) if er_vand else ret(cv2.imread(str(raa)), cv2.imread(str(f)))   # vandflader har intet at rette efter
-    cv2.imwrite(str(g), ud)
-    return ud
+    if args.kilde != 'tegnet': return cv2.imread(str(f)), np.ones((C, C), bool)
+    if not (g.exists() and g.stat().st_mtime >= max(f.stat().st_mtime, RET_FIL.stat().st_mtime)):
+        x, y = by.hjoerne(k, r)
+        er_vand = vandmaske is not None and (vandmaske[y:y + C, x:x + C] > 0).mean() > .5
+        ud, ok = (cv2.imread(str(f)), np.ones((C, C), bool)) if er_vand else ret(cv2.imread(str(raa)), cv2.imread(str(f)))   # vand har intet at rette efter
+        cv2.imwrite(str(g), np.dstack([ud, ok.astype(np.uint8) * 255]))    # gyldig-masken gemmes som gennemsigtighed
+    bgra = cv2.imread(str(g), cv2.IMREAD_UNCHANGED)
+    return bgra[..., :3], bgra[..., 3] > 0
 
 
 vandmaske = cv2.imread(str(by.ud / 'vand.png'), cv2.IMREAD_GRAYSCALE)
 kort = np.zeros((by.hoejde, by.bredde, 3), np.uint8)
-lagt = np.zeros((by.hoejde, by.bredde), bool)
+lagt = np.zeros((by.hoejde, by.bredde), bool)      # her ligger der noget
+godt = np.zeros((by.hoejde, by.bredde), bool)      # ... og det er rigtigt indhold, ikke udfyldning
 antal = 0
 for k, r in by.celler():
     f = by.fil(by.ud / args.kilde, k, r)
     if not f.exists(): continue
     x, y = by.hjoerne(k, r)
-    gl = kort[y:y + C, x:x + C]; findes = lagt[y:y + C, x:x + C]
-    ny = tilpas(hent_celle(k, r), gl, findes)
+    gl = kort[y:y + C, x:x + C]; findes = lagt[y:y + C, x:x + C]; gl_ok = godt[y:y + C, x:x + C]
+    ny, ny_ok = hent_celle(k, r)
+    ny = tilpas(ny, gl, ny_ok & gl_ok) if findes.any() else ny
     m = np.ones((C, C), np.float32)  # 1 = brug den nye celle
     if findes[:, :O].all():          # venstre nabo: lodret snit
-        vej = snit(forskel(ny[:, :O], gl[:, :O]))
+        vej = snit(forskel(ny[:, :O], gl[:, :O]), ny_ok[:, :O], gl_ok[:, :O])
         m[:, :O] *= (np.arange(O)[None, :] >= vej[:, None])
     if findes[:O, :].all():          # nabo foroven: vandret snit
-        vej = snit(forskel(ny[:O, :], gl[:O, :]).T)
+        vej = snit(forskel(ny[:O, :], gl[:O, :]).T, ny_ok[:O, :].T, gl_ok[:O, :].T)
         m[:O, :] *= (np.arange(O)[:, None] >= vej[None, :])
+    m[findes & gl_ok & ~ny_ok] = 0   # brug aldrig udfyldning, hvor der allerede ligger rigtigt indhold
     # To lag: detaljer klippes skarpt (ingen dobbeltkonturer), mens farvetonen glider blødt over
     # (ingen streger i rolige flader som græs og asfalt).
     skarp = cv2.GaussianBlur(m, (0, 0), 2.5)[..., None]
@@ -102,6 +121,7 @@ for k, r in by.celler():
     ny_tone, gl_tone = cv2.GaussianBlur(nyf, (0, 0), 12), cv2.GaussianBlur(glf, (0, 0), 12)
     ud = (nyf - ny_tone) * skarp + (glf - gl_tone) * (1 - skarp) + ny_tone * bloed + gl_tone * (1 - bloed)
     kort[y:y + C, x:x + C] = np.clip(ud, 0, 255).astype(np.uint8)
+    godt[y:y + C, x:x + C] = np.where(skarp[..., 0] > .5, ny_ok, gl_ok & findes)
     lagt[y:y + C, x:x + C] = True; antal += 1
 
 maske = vandmaske
