@@ -26,6 +26,24 @@ a { color: inherit; }
 .maerkat span { opacity: .75; font-size: 12px; }
 .maerkat[hidden] { display: none; }
 
+.plan { position: fixed; left: 16px; bottom: 40px; width: 300px; max-width: calc(100vw - 92px); max-height: min(52vh, 460px);
+  display: flex; flex-direction: column; background: var(--papir); border-radius: 12px; box-shadow: 0 2px 12px rgb(0 0 0 / .25); overflow: hidden; }
+.plan[hidden] { display: none; }
+.planhoved { display: flex; align-items: center; gap: 8px; padding: 10px 8px 10px 12px; border-bottom: 1px solid #ddd6c8; }
+.planhoved strong { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.planhoved .linje { min-width: 30px; padding: 2px 7px; border-radius: 7px; background: #ffd23f; border: 1.5px solid var(--blaek); font-weight: 700; text-align: center; }
+.planhoved .linje.tog { background: #c8102e; color: #fff; }
+.planhoved button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; color: var(--blaek); cursor: pointer; }
+.planhoved button:hover { background: #e9e3d6; }
+.plan ol { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; }
+.plan li { display: flex; gap: 10px; padding: 4px 12px; font-size: 14px; }
+.plan li time { flex: none; width: 3.2em; font-variant-numeric: tabular-nums; color: var(--daempet); }
+.plan li.koert { color: #9aa7ab; }
+.plan li.koert time { color: #b3bdc0; }
+.plan li.naeste { font-weight: 700; background: #fff4c7; }
+.plan li.naeste time { color: var(--blaek); }
+.plan .note { margin: 0; padding: 7px 12px; font-size: 11.5px; color: var(--daempet); border-top: 1px solid #ddd6c8; }
+
 /* Forsiden */
 .forside { min-height: 100%; background: var(--papir); padding: 48px 16px; }
 .forside main { max-width: 760px; margin: 0 auto; }

@@ -36,12 +36,13 @@ def _type(rute_type):
 
 
 def byg(zipsti, kort, dag):
-    """-> {by: [ {id, linje, mod, type, spor: [(sekunder efter midnat på `dag`, x, y), ...]}, ... ]}"""
+    """-> {by: [ {id, linje, mod, type, spor: [(sekunder efter midnat på `dag`, x, y), ...], stop: [...]}, ... ]}"""
     with zipfile.ZipFile(zipsti) as z:
-        stop = {}
+        stop, navn = {}, {}
         for r in _laes(z, 'stops.txt'):
             try: stop[r['stop_id']] = (float(r['stop_lon']), float(r['stop_lat']))
-            except ValueError: pass
+            except ValueError: continue
+            navn[r['stop_id']] = r['stop_name'].split(' (')[0]   # 'Nytorv (Østeraagade / Aalborg)' -> 'Nytorv'
 
         def naer(lon, lat):
             return any(k.bbox[0] - MARGEN_GRADER[0] <= lon <= k.bbox[2] + MARGEN_GRADER[0] and
@@ -49,7 +50,7 @@ def byg(zipsti, kort, dag):
         naere = {s for s, (lon, lat) in stop.items() if naer(lon, lat)}
 
         # Stoptider: behold for hver tur den del, der ligger ved et kort (plus ét stop før og efter).
-        tider = {}
+        tider, hele = {}, {}
         with z.open('stop_times.txt') as f:
             laeser = csv.reader(io.TextIOWrapper(f, encoding='utf-8-sig', newline=''))
             hoved = next(laeser); i_tur, i_ank, i_afg, i_stop, i_nr = (hoved.index(n) for n in
@@ -61,7 +62,9 @@ def byg(zipsti, kort, dag):
                 raekker.sort(key=lambda r: int(r[i_nr]))
                 hit = [i for i, r in enumerate(raekker) if r[i_stop] in naere]
                 udsnit = raekker[max(hit[0] - 1, 0):hit[-1] + 2]
-                try: tider.setdefault(tur, []).extend((_sek(r[i_ank]), _sek(r[i_afg]), r[i_stop]) for r in udsnit if r[i_stop] in stop)
+                try:
+                    tider.setdefault(tur, []).extend((_sek(r[i_ank]), _sek(r[i_afg]), r[i_stop]) for r in udsnit if r[i_stop] in stop)
+                    hele.setdefault(tur, []).extend((_sek(r[i_ank]), _sek(r[i_afg]), r[i_stop]) for r in raekker if r[i_stop] in stop)
                 except ValueError: pass
 
         i_dag, i_gaar = _aktive(z, dag), _aktive(z, dag - timedelta(days=1))
@@ -93,7 +96,10 @@ def byg(zipsti, kort, dag):
                 if spor[-1][0] + f < 0 or spor[0][0] + f > 86400 + 4 * 3600: continue
                 ud[slug].append({'id': f'{tur_id}{"g" if f else ""}', 'linje': rute.get('route_short_name', ''),
                                  'mod': t.get('trip_headsign', ''), 'type': _type(rute.get('route_type')),
-                                 'spor': [(s + f, x, y) for s, x, y in spor]})
+                                 'spor': [(s + f, x, y) for s, x, y in spor],
+                                 # hele turens køreplan: (ankomst, afgang, stoppested, x, y)
+                                 'stop': [(ank + f, afg + f, navn.get(sid, ''), *map(round, k.px(*stop[sid])))
+                                          for ank, afg, sid in sorted(hele[tur_id])]})
     for liste in ud.values(): liste.sort(key=lambda t: t['spor'][0][0])
     return ud
 

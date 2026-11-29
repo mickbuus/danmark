@@ -3,8 +3,10 @@
 
 GET /live/<by>  ->  hvad der bevæger sig på byens kort lige nu, i kortets pixelkoordinater:
   busser og tog efter køreplanen (spor for de næste minutter), fly (adsb.lol) og skibe (AIS via aisstream.io).
+GET /live/<by>/tur/<id>  ->  én turs rute på kortet og hele dens køreplan.
 Miljøvariable: LIVE_WEB (mappe med <by>/kort.json), LIVE_DATA (lager til køreplan), LIVE_PORT,
-AISSTREAM_NOEGLE (valgfri; uden den vises ingen skibe), GTFS_URL, LIVE_STATISK=1 (servér også hjemmesiden; til test).
+AISSTREAM_NOEGLE (valgfri; uden den vises ingen skibe), GTFS_URL, og til test: LIVE_STATISK=1 (servér også
+hjemmesiden) og LIVE_FORSKYD_SEK (flyt køreplanens ur).
 """
 import asyncio, json, logging, math, os, time
 from datetime import datetime, timedelta
@@ -23,6 +25,7 @@ GTFS_URL = os.environ.get('GTFS_URL', 'https://www.rejseplanen.info/labs/GTFS.zi
 AIS_NOEGLE = os.environ.get('AISSTREAM_NOEGLE', '')
 FREM, BAG = 240, 20            # sekunder af sporene, der sendes ud: frem i tiden og bagud
 KNOB, FOD = 0.5144, 0.3048
+FORSKYD = float(os.environ.get('LIVE_FORSKYD_SEK', 0))   # kun til test: flyt køreplanens ur, fx til myldretid
 
 kort = indlaes(WEB)
 ture = {}                      # by -> liste af ture (fra køreplanen)
@@ -49,7 +52,7 @@ async def hent_koereplan(session):
 
 async def koereplan_loekke(app):
     while True:
-        dag = datetime.now(TZ).date()
+        dag = (datetime.now(TZ) + timedelta(seconds=FORSKYD)).date()
         if plan['dag'] != dag:
             try:
                 zipsti = await hent_koereplan(app['session'])
@@ -66,7 +69,7 @@ async def koereplan_loekke(app):
 def koeretoejer(by, nu):
     """De ture, der er på kortet inden for de næste minutter, med den del af sporet der skal bruges."""
     if plan['dag'] is None: return []
-    midnat = datetime.combine(plan['dag'], datetime.min.time(), TZ).timestamp()
+    midnat = datetime.combine(plan['dag'], datetime.min.time(), TZ).timestamp() - FORSKYD
     s = nu - midnat
     ud = []
     for t in ture.get(by, []):
@@ -78,6 +81,18 @@ def koeretoejer(by, nu):
         ud.append({'id': t['id'], 'linje': t['linje'], 'mod': t['mod'], 'type': t['type'],
                    'spor': [[round(midnat + p[0], 1), p[1], p[2]] for p in spor[a:b + 1]]})
     return ud
+
+
+def tur(by, tur_id):
+    """Én turs rute på kortet og hele dens køreplan."""
+    t = next((t for t in ture.get(by, []) if t['id'] == tur_id), None)
+    if t is None or plan['dag'] is None: return None
+    midnat = datetime.combine(plan['dag'], datetime.min.time(), TZ).timestamp() - FORSKYD
+    k = kort[by]
+    return {'id': t['id'], 'linje': t['linje'], 'mod': t['mod'], 'type': t['type'],
+            'rute': [[p[1], p[2]] for p in t['spor']],
+            'stop': [{'navn': navn, 'ank': round(midnat + ank), 'afg': round(midnat + afg), 'x': x, 'y': y,
+                      'paaKort': k.indenfor(x, y)} for ank, afg, navn, x, y in t['stop']]}
 
 
 # ---------- Fly ----------
@@ -172,6 +187,13 @@ async def live(request):
     return web.json_response(svar, headers={'Cache-Control': 'no-store'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
 
 
+async def live_tur(request):
+    by = request.match_info['by']
+    svar = tur(by, request.match_info['tur']) if by in kort else None
+    if svar is None: raise web.HTTPNotFound()
+    return web.json_response(svar, headers={'Cache-Control': 'max-age=60'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
+
+
 async def start(app):
     app['session'] = aiohttp.ClientSession(trust_env=True, headers={'User-Agent': 'levendekort-live'})
     app['opgaver'] = [asyncio.create_task(f(app)) for f in (koereplan_loekke, fly_loekke, skibe_loekke)]
@@ -186,6 +208,7 @@ def lav_app():
     app = web.Application()
     app.router.add_get('/live/sund', lambda r: web.Response(text='ok\n'))
     app.router.add_get('/live/{by}', live)
+    app.router.add_get('/live/{by}/tur/{tur}', live_tur)
     if os.environ.get('LIVE_STATISK'):
         async def forside(request):
             sti = request.match_info.get('sti', '')

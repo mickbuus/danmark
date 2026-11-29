@@ -8,7 +8,10 @@
   if (!by || !laerred || !window.viser) return;
   const ctx = laerred.getContext('2d');
   const FARVE = { bus: '#ffd23f', tog: '#c8102e', faerge: '#ffffff', skib: '#f4f1ea', fly: '#ffffff' };
+  const planboks = document.getElementById('plan');
+  const klokken = new Intl.DateTimeFormat('da-DK', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen' });
   let data = null, forskydning = 0, mPrPx = 0.1, tegnede = [], valgt = null;
+  let valgtTur = null;   // den tur, hvis rute og køreplan vises
 
   fetch('kort.json').then(r => r.json()).then(k => { mPrPx = k.meterPrPixel; });
 
@@ -95,13 +98,15 @@
       const nu = Date.now() / 1000 + forskydning;
       const skala = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));   // skærmpixels pr. kortpixel
       const meter = m => m / mPrPx * skala;
+      if (valgtTur) tegnRute(valgtTur, nu);
       for (const k of data.koeretoejer) {
         const s = sted(k.spor, nu); if (!s) continue;
         const p = tilSkaerm(s.x, s.y);
+        if (valgtTur && valgtTur.id === k.id) { ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, 7); ctx.fillStyle = 'rgb(255 255 255 / .55)'; ctx.fill(); ctx.strokeStyle = '#16323a'; ctx.lineWidth = 2; ctx.stroke(); }
         const tog = k.type === 'tog';
         const bredde = Math.max(meter(tog ? 3.2 : 2.6) * 1.6, 7), laengde = Math.max(meter(tog ? 75 : 12), bredde * (tog ? 5 : 2.2));
         kasse(p, s.v, laengde, bredde, FARVE[k.type] || FARVE.bus, tog ? '' : k.linje);
-        tegnede.push({ p, r: Math.max(laengde / 2, 12), tekst: `${tog ? 'Tog' : 'Bus'} ${k.linje} mod ${k.mod}`, note: 'efter køreplanen' });
+        tegnede.push({ p, r: Math.max(laengde / 2, 12), tur: k.id, tekst: `${tog ? 'Tog' : 'Bus'} ${k.linje} mod ${k.mod}`, note: 'efter køreplanen' });
       }
       for (const s of data.skibe) {
         const dt = Math.min(nu - s.t, 120), p = tilSkaerm(s.x + s.vx * dt, s.y + s.vy * dt);
@@ -124,11 +129,61 @@
     requestAnimationFrame(tegn);
   }
 
+  // Den valgte turs rute: en tydelig streg langs gaderne og en prik ved hvert stoppested på kortet.
+  function tegnRute(t, nu) {
+    const farve = t.type === 'tog' ? FARVE.tog : '#0b6e99';
+    ctx.lineJoin = ctx.lineCap = 'round';
+    for (const [bredde, stil] of [[9, 'rgb(255 255 255 / .9)'], [5, farve]]) {
+      ctx.beginPath();
+      t.rute.forEach(([x, y], i) => { const p = tilSkaerm(x, y); i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y); });
+      ctx.lineWidth = bredde; ctx.strokeStyle = stil; ctx.stroke();
+    }
+    for (const s of t.stop) {
+      if (!s.paaKort) continue;
+      const p = tilSkaerm(s.x, s.y);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fillStyle = s.afg < nu ? '#c9d3d6' : '#fff'; ctx.fill();
+      ctx.lineWidth = 2.5; ctx.strokeStyle = farve; ctx.stroke();
+    }
+  }
+
+  async function visTur(id) {
+    try {
+      const r = await fetch(`/live/${by}/tur/${encodeURIComponent(id)}`);
+      if (!r.ok) throw new Error(r.status);
+      valgtTur = await r.json(); visPlan();
+    } catch (e) { lukTur(); }
+  }
+  function lukTur() { valgtTur = null; if (planboks) planboks.hidden = true; }
+
+  // Køreplanen for den valgte tur: alle stop med tid; passerede stop er dæmpede, næste stop fremhævet.
+  function visPlan() {
+    if (!planboks || !valgtTur) return;
+    const t = valgtTur, nu = Date.now() / 1000 + forskydning;
+    const el = (navn, tekst, klasse) => Object.assign(document.createElement(navn), { textContent: tekst || '', className: klasse || '' });
+    const hoved = el('div', '', 'planhoved');
+    hoved.append(el('span', t.linje, 'linje' + (t.type === 'tog' ? ' tog' : '')), el('strong', `mod ${t.mod}`));
+    const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk køreplan'); luk.onclick = lukTur; hoved.append(luk);
+    const liste = el('ol');
+    const naeste = t.stop.findIndex(s => s.afg >= nu);
+    t.stop.forEach((s, i) => {
+      const li = el('li', '', i < naeste || naeste < 0 ? 'koert' : i === naeste ? 'naeste' : '');
+      li.append(el('time', klokken.format(new Date(s.afg * 1000))), el('span', s.navn));
+      liste.append(li);
+    });
+    planboks.replaceChildren(hoved, liste, el('p', 'Tider efter køreplanen, ikke bussens faktiske position.', 'note'));
+    planboks.hidden = false;
+    const aktuel = liste.querySelector('.naeste'); if (aktuel) liste.scrollTop = Math.max(aktuel.offsetTop - liste.offsetTop - 40, 0);
+  }
+  setInterval(() => { if (valgtTur && planboks && !planboks.hidden) { const top = planboks.querySelector('ol').scrollTop; visPlan(); planboks.querySelector('ol').scrollTop = top; } }, 30000);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { lukTur(); skjul(); } });
+
   function skjul() { valgt = null; if (maerkat) maerkat.hidden = true; }
   viser.addHandler('canvas-click', e => {
     if (!e.quick || !maerkat) return;
     const hit = tegnede.map(t => ({ t, d: Math.hypot(t.p.x - e.position.x, t.p.y - e.position.y) })).filter(o => o.d <= o.t.r + 8).sort((a, b) => a.d - b.d)[0];
-    if (!hit) return skjul();
+    if (!hit) { lukTur(); return skjul(); }
+    if (hit.t.tur) { skjul(); return visTur(hit.t.tur); }
+    lukTur();
     valgt = hit.t; maerkat.hidden = false;
     maerkat.replaceChildren(Object.assign(document.createElement('strong'), { textContent: hit.t.tekst }), Object.assign(document.createElement('span'), { textContent: hit.t.note }));
   });
