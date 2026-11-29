@@ -10,6 +10,7 @@ a { color: inherit; }
   background: var(--papir); border-radius: 12px; box-shadow: 0 2px 12px rgb(0 0 0 / .25); }
 .skilt .sti { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--daempet); text-decoration: none; }
 .skilt h1 { margin: 0; font-size: 22px; line-height: 1.15; }
+.skilt #vejr { color: var(--blaek); font-weight: 600; }
 .skilt p { margin: 4px 0 0; font-size: 13px; color: var(--daempet); max-width: 30ch; }
 .zoom { position: fixed; right: 16px; bottom: 44px; display: grid; gap: 6px; }
 .zoom button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--papir); color: var(--blaek);
@@ -19,6 +20,8 @@ a { color: inherit; }
 .kilde { position: fixed; right: 0; bottom: 0; padding: 3px 10px; font-size: 11px; background: rgb(246 243 236 / .85);
   border-top-left-radius: 8px; }
 
+/* Nattemørke: et blåt lag ganges ind over kortet. Køretøjerne tegnes ovenpå og står derfor oplyste. */
+#lys { position: fixed; inset: 0; background: #17255a; mix-blend-mode: multiply; opacity: 0; pointer-events: none; transition: opacity 2s; }
 #live { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .maerkat { position: fixed; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 10px; background: var(--blaek); color: #fff;
   font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }
@@ -35,6 +38,9 @@ a { color: inherit; }
 .planhoved .linje.tog { background: #c8102e; color: #fff; }
 .planhoved button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; font-size: 22px; line-height: 1; color: var(--blaek); cursor: pointer; }
 .planhoved button:hover { background: #e9e3d6; }
+.planhoved .foelg { width: auto; padding: 0 10px; font-size: 13px; font-weight: 600; border: 1.5px solid var(--blaek); }
+.planhoved .foelg[aria-pressed="true"] { background: var(--blaek); color: #fff; }
+.planhoved .foelg:disabled { opacity: .4; cursor: default; }
 .plan ol { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; flex: 1; }
 .plan li { display: flex; gap: 10px; padding: 4px 12px; font-size: 14px; }
 .plan li time { flex: none; width: 3.2em; font-variant-numeric: tabular-nums; color: var(--daempet); }

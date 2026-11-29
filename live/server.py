@@ -35,6 +35,7 @@ plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
 skibe = {}                     # mmsi -> dict
 sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
+vejr = {}                      # by -> {temp, nedboer, sne, skyer, vind, vindretning, kode, t}
 
 
 # ---------- Køreplan ----------
@@ -164,6 +165,30 @@ async def fly_loekke(app):
         await asyncio.sleep(2)
 
 
+# ---------- Vejr ----------
+async def vejr_loekke(app):
+    """Aktuelt vejr fra Open-Meteo (gratis, uden nøgle; bygger bl.a. på DMI's model). Hentes hvert 10. minut."""
+    felter = 'temperature_2m,precipitation,rain,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code'
+    test = os.environ.get('LIVE_VEJR_TEST')        # kun til test: fast vejr som JSON
+    while True:
+        for by, k in kort.items():
+            if test:
+                vejr[by] = {**json.loads(test), 't': time.time()}; continue
+            try:
+                async with app['session'].get('https://api.open-meteo.com/v1/forecast', timeout=aiohttp.ClientTimeout(total=15), params={
+                        'latitude': f'{k.center[1]:.3f}', 'longitude': f'{k.center[0]:.3f}', 'current': felter,
+                        'wind_speed_unit': 'ms', 'timezone': 'Europe/Copenhagen'}) as r:
+                    d = await r.json(content_type=None)
+                c = d['current']
+                vejr[by] = {'temp': round(c['temperature_2m']), 'nedboer': round(c.get('precipitation') or 0, 2),   # mm på 15 minutter
+                            'sne': (c.get('snowfall') or 0) > 0, 'skyer': round(c.get('cloud_cover') or 0),
+                            'vind': round(c.get('wind_speed_10m') or 0), 'vindretning': round(c.get('wind_direction_10m') or 0),
+                            'kode': c.get('weather_code'), 't': time.time()}
+            except Exception as fejl:
+                log.warning('vejr: %s', str(fejl)[:200])
+        await asyncio.sleep(600)
+
+
 # ---------- Skibe ----------
 async def skibe_loekke(app):
     if not AIS_NOEGLE:
@@ -216,8 +241,9 @@ async def live(request):
     nu = time.time(); sidst_spurgt[by] = nu
     svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
             'skibe': skibe_i(by, nu),
+            'vejr': {n: v for n, v in vejr[by].items() if n != 't'} if by in vejr and nu - vejr[by]['t'] < 3600 else None,
             'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': 'adsb.lol',
-                       'skibe': 'aisstream.io' if AIS_NOEGLE else 'slået fra'}}
+                       'skibe': 'aisstream.io' if AIS_NOEGLE else 'slået fra', 'vejr': 'open-meteo.com'}}
     return web.json_response(svar, headers={'Cache-Control': 'no-store'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
 
 
@@ -248,7 +274,7 @@ async def live_afgange(request):
 
 async def start(app):
     app['session'] = aiohttp.ClientSession(trust_env=True, headers={'User-Agent': 'levendekort-live'})
-    app['opgaver'] = [asyncio.create_task(f(app)) for f in (koereplan_loekke, fly_loekke, skibe_loekke)]
+    app['opgaver'] = [asyncio.create_task(f(app)) for f in (koereplan_loekke, fly_loekke, skibe_loekke, vejr_loekke)]
 
 
 async def stop(app):
