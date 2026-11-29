@@ -1,0 +1,10 @@
+# Eksempel: kør hjemmesiden som container bag serverens eksisterende proxy.
+# Containeren lytter kun lokalt på 127.0.0.1:8090; proxyen sender levendekort.dk dertil og står for HTTPS.
+name: levendekort
+services:
+  levendekort:
+    image: levendekort:${LEVENDEKORT_TAG:-latest}
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    ports: ["127.0.0.1:8090:8080"]

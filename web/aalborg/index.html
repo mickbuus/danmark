@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Aalborg · Levende kort</title>
+<meta name="description" content="Et tegnet miniaturekort over Aalborg midtby, lavet ud fra skråfotos.">
+<meta property="og:title" content="Aalborg · Levende kort">
+<meta property="og:image" content="https://levendekort.dk/aalborg/forside.jpg">
+<link rel="stylesheet" href="../kort.css">
+</head>
+<body>
+<div id="kort" role="application" aria-label="Tegnet kort over Aalborg midtby. Træk for at flytte, rul for at zoome."></div>
+<header class="skilt">
+  <a class="sti" href="../">Levende kort</a>
+  <h1>Aalborg</h1>
+  <p>Prøveudsnit af midtbyen. Busser, skibe og fly er på vej.</p>
+</header>
+<div class="zoom">
+  <button id="ind" type="button" aria-label="Zoom ind">+</button>
+  <button id="ud" type="button" aria-label="Zoom ud">−</button>
+</div>
+<footer class="kilde">Indeholder data fra Klimadatastyrelsen, Skråfoto · tegnet med AI</footer>
+<script src="../lib/openseadragon.min.js"></script>
+<script src="../kort.js"></script>
+</body>
+</html>
