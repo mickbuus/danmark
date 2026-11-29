@@ -1,3 +1,4 @@
 *
 !web/
 !drift/nginx.conf
+!live/

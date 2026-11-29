@@ -1,5 +1,5 @@
 // Viser en bys tegnede kort som et zoombart billede.
-const viser = OpenSeadragon({
+const viser = window.viser = OpenSeadragon({
   id: 'kort',
   tileSources: 'kort.dzi',
   showNavigationControl: false,

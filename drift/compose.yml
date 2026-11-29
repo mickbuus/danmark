@@ -1,5 +1,5 @@
-# Kører hjemmesiden som container på serverens fælles Docker-netværk "proxy".
-# Nginx Proxy Manager når den som levendekort:8080; ingen porte udgives på serveren.
+# Kører hjemmesiden og live-tjenesten på serverens fælles Docker-netværk "proxy".
+# Nginx Proxy Manager når hjemmesiden som levendekort:8080; ingen porte udgives på serveren.
 name: levendekort
 services:
   levendekort:
@@ -9,6 +9,19 @@ services:
     read_only: true
     tmpfs: [/tmp]
     networks: [proxy]
+
+  levendekort-live:
+    image: levendekort-live:${LEVENDEKORT_TAG:-latest}
+    container_name: levendekort-live
+    restart: unless-stopped
+    environment:
+      # Valgfri: gratis nøgle fra aisstream.io. Uden den vises ingen skibe.
+      AISSTREAM_NOEGLE: ${AISSTREAM_NOEGLE:-}
+    volumes: [live-data:/data]
+    networks: [proxy]
+
+volumes:
+  live-data:
 networks:
   proxy:
     external: true

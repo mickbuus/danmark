@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Trin 5: skær det færdige kort i zoomfliser (Deep Zoom) til hjemmesiden: web/<by>/kort.dzi + kort_files/."""
-import math, shutil
+import json, math, shutil
 import cv2
-from faelles import By, ROOT, argumenter
+from faelles import By, ROOT, argumenter, kortdata
 
 ap = argumenter(__doc__); ap.add_argument('--flise', type=int, default=512); ap.add_argument('--kvalitet', type=int, default=84)
 args = ap.parse_args(); by = By(args.by)
@@ -27,4 +27,5 @@ for niveau in range(top, -1, -1):
     f'<?xml version="1.0" encoding="UTF-8"?>\n<Image xmlns="http://schemas.microsoft.com/deepzoom/2008" '
     f'Format="webp" Overlap="0" TileSize="{args.flise}"><Size Width="{w}" Height="{h}"/></Image>\n')
 cv2.imwrite(str(maal / 'forside.jpg'), cv2.resize(kort, (1200, round(1200 * h / w)), interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 82])
+(maal / 'kort.json').write_text(json.dumps(kortdata(by), indent=1, ensure_ascii=False) + '\n')
 print(f'{antal} fliser -> {maal}')

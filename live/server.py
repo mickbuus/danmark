@@ -1,0 +1,203 @@
+#!/usr/bin/env python3
+"""Live-tjenesten bag levendekort.dk.
+
+GET /live/<by>  ->  hvad der bevæger sig på byens kort lige nu, i kortets pixelkoordinater:
+  busser og tog efter køreplanen (spor for de næste minutter), fly (adsb.lol) og skibe (AIS via aisstream.io).
+Miljøvariable: LIVE_WEB (mappe med <by>/kort.json), LIVE_DATA (lager til køreplan), LIVE_PORT,
+AISSTREAM_NOEGLE (valgfri; uden den vises ingen skibe), GTFS_URL, LIVE_STATISK=1 (servér også hjemmesiden; til test).
+"""
+import asyncio, json, logging, math, os, time
+from datetime import datetime, timedelta
+from pathlib import Path
+from zoneinfo import ZoneInfo
+import aiohttp
+from aiohttp import web
+import koereplan
+from kort import indlaes
+
+log = logging.getLogger('live')
+TZ = ZoneInfo('Europe/Copenhagen')
+WEB = Path(os.environ.get('LIVE_WEB', Path(__file__).resolve().parent.parent / 'web'))
+DATA = Path(os.environ.get('LIVE_DATA', '/tmp/levendekort-live'))
+GTFS_URL = os.environ.get('GTFS_URL', 'https://www.rejseplanen.info/labs/GTFS.zip')
+AIS_NOEGLE = os.environ.get('AISSTREAM_NOEGLE', '')
+FREM, BAG = 240, 20            # sekunder af sporene, der sendes ud: frem i tiden og bagud
+KNOB, FOD = 0.5144, 0.3048
+
+kort = indlaes(WEB)
+ture = {}                      # by -> liste af ture (fra køreplanen)
+plan = {'dag': None, 'status': 'indlæser køreplan'}
+fly = {}                       # by -> (tidspunkt, liste)
+skibe = {}                     # mmsi -> dict
+sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
+
+
+# ---------- Køreplan ----------
+async def hent_koereplan(session):
+    zipsti = DATA / 'GTFS.zip'
+    if not zipsti.exists() or time.time() - zipsti.stat().st_mtime > 20 * 3600:
+        DATA.mkdir(parents=True, exist_ok=True)
+        log.info('henter køreplan fra %s', GTFS_URL)
+        async with session.get(GTFS_URL, timeout=aiohttp.ClientTimeout(total=900)) as r:
+            r.raise_for_status()
+            tmp = zipsti.with_suffix('.part')
+            with open(tmp, 'wb') as f:
+                async for bid in r.content.iter_chunked(1 << 20): f.write(bid)
+            tmp.replace(zipsti)
+    return zipsti
+
+
+async def koereplan_loekke(app):
+    while True:
+        dag = datetime.now(TZ).date()
+        if plan['dag'] != dag:
+            try:
+                zipsti = await hent_koereplan(app['session'])
+                ny = await asyncio.to_thread(koereplan.byg, zipsti, kort, dag)
+                ture.clear(); ture.update(ny)
+                plan.update(dag=dag, status='ok')
+                log.info('køreplan for %s: %s', dag, {b: len(t) for b, t in ny.items()})
+            except Exception as fejl:
+                log.exception('køreplan fejlede'); plan['status'] = f'køreplan mangler ({type(fejl).__name__})'
+                await asyncio.sleep(600); continue
+        await asyncio.sleep(60)
+
+
+def koeretoejer(by, nu):
+    """De ture, der er på kortet inden for de næste minutter, med den del af sporet der skal bruges."""
+    if plan['dag'] is None: return []
+    midnat = datetime.combine(plan['dag'], datetime.min.time(), TZ).timestamp()
+    s = nu - midnat
+    ud = []
+    for t in ture.get(by, []):
+        spor = t['spor']
+        if spor[0][0] > s + FREM: break
+        if spor[-1][0] < s - BAG: continue
+        a = max((i for i, p in enumerate(spor) if p[0] <= s - BAG), default=0)
+        b = next((i for i, p in enumerate(spor) if p[0] >= s + FREM), len(spor) - 1)
+        ud.append({'id': t['id'], 'linje': t['linje'], 'mod': t['mod'], 'type': t['type'],
+                   'spor': [[round(midnat + p[0], 1), p[1], p[2]] for p in spor[a:b + 1]]})
+    return ud
+
+
+# ---------- Fly ----------
+async def hent_fly(app, by):
+    k = kort[by]
+    radius_nm = 12
+    try:
+        async with app['session'].get(f'https://api.adsb.lol/v2/point/{k.center[1]:.4f}/{k.center[0]:.4f}/{radius_nm}',
+                                      timeout=aiohttp.ClientTimeout(total=10)) as r:
+            r.raise_for_status(); data = await r.json(content_type=None)
+    except Exception as fejl:
+        log.warning('fly: %s', fejl); return
+    nu, ud = time.time(), []
+    for a in data.get('ac') or []:
+        if a.get('lat') is None or a.get('t') == 'TWR' or a.get('seen_pos', 99) > 30: continue
+        hoejde = a.get('alt_geom', a.get('alt_baro'))
+        hoejde_m = 0 if hoejde in (None, 'ground') else max(float(hoejde) * FOD, 0)
+        x, y = k.px(a['lon'], a['lat'])
+        op = k.hoejde_px(hoejde_m)
+        if not (k.indenfor(x, y, 3000) or k.indenfor(x, y - op, 1500)): continue
+        fart = float(a.get('gs') or 0) * KNOB
+        kurs = a.get('track', a.get('true_heading', 0)) or 0
+        vx, vy = k.fart_px(kurs, fart)
+        ud.append({'id': a['hex'], 'navn': (a.get('flight') or a.get('r') or '').strip(), 'model': a.get('t', ''),
+                   'x': round(x), 'y': round(y), 'op': round(op), 'vx': round(vx, 2), 'vy': round(vy, 2),
+                   'hoejde': round(hoejde_m), 'fart': round(fart * 3.6), 't': round(nu - a.get('seen_pos', 0), 1)})
+    fly[by] = (nu, ud)
+
+
+async def fly_loekke(app):
+    while True:
+        nu = time.time()
+        for by in kort:    # spørg kun, mens nogen kigger på kortet
+            if nu - sidst_spurgt.get(by, 0) < 45 and nu - fly.get(by, (0,))[0] >= 9: await hent_fly(app, by)
+        await asyncio.sleep(2)
+
+
+# ---------- Skibe ----------
+async def skibe_loekke(app):
+    if not AIS_NOEGLE:
+        log.info('skibe: ingen AISSTREAM_NOEGLE, så laget er slået fra'); return
+    kasser = [[[k.bbox[1] - .03, k.bbox[0] - .08], [k.bbox[3] + .03, k.bbox[2] + .08]] for k in kort.values()]
+    while True:
+        try:
+            async with app['session'].ws_connect('wss://stream.aisstream.io/v0/stream', heartbeat=30) as ws:
+                await ws.send_json({'APIKey': AIS_NOEGLE, 'BoundingBoxes': kasser,
+                                    'FilterMessageTypes': ['PositionReport', 'StandardClassBPositionReport', 'ShipStaticData']})
+                log.info('skibe: forbundet til aisstream')
+                async for besked in ws:
+                    if besked.type not in (aiohttp.WSMsgType.TEXT, aiohttp.WSMsgType.BINARY): break
+                    d = json.loads(besked.data); meta = d.get('MetaData') or {}
+                    mmsi = meta.get('MMSI')
+                    if not mmsi: continue
+                    s = skibe.setdefault(mmsi, {'id': str(mmsi)})
+                    if meta.get('ShipName'): s['navn'] = meta['ShipName'].strip()
+                    indhold = (d.get('Message') or {}).get(d.get('MessageType'), {})
+                    if d.get('MessageType') == 'ShipStaticData':
+                        dim = indhold.get('Dimension') or {}
+                        s['laengde'] = (dim.get('A') or 0) + (dim.get('B') or 0)
+                    elif 'Latitude' in indhold:
+                        kurs = indhold.get('Cog', 0)
+                        retning = indhold.get('TrueHeading', 511)
+                        s.update(lon=indhold['Longitude'], lat=indhold['Latitude'], fart=(indhold.get('Sog') or 0) * KNOB,
+                                 kurs=kurs if kurs < 360 else 0, retning=retning if retning < 360 else kurs, t=time.time())
+        except Exception as fejl:
+            log.warning('skibe: %s', fejl)
+        await asyncio.sleep(30)
+
+
+def skibe_i(by, nu):
+    k, ud = kort[by], []
+    for mmsi in [m for m, s in skibe.items() if nu - s.get('t', nu) > 900]: del skibe[mmsi]
+    for s in skibe.values():
+        if 'lon' not in s: continue
+        x, y = k.px(s['lon'], s['lat'])
+        if not k.indenfor(x, y, 500): continue
+        vx, vy = k.fart_px(s['kurs'], s['fart'])
+        ud.append({'id': s['id'], 'navn': s.get('navn', ''), 'x': round(x), 'y': round(y), 'vx': round(vx, 2), 'vy': round(vy, 2),
+                   'retning': round(s['retning']), 'laengde': s.get('laengde') or 0, 'fart': round(s['fart'] / KNOB, 1), 't': round(s['t'], 1)})
+    return ud
+
+
+# ---------- HTTP ----------
+async def live(request):
+    by = request.match_info['by']
+    if by not in kort: raise web.HTTPNotFound()
+    nu = time.time(); sidst_spurgt[by] = nu
+    svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
+            'skibe': skibe_i(by, nu),
+            'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': 'adsb.lol',
+                       'skibe': 'aisstream.io' if AIS_NOEGLE else 'slået fra'}}
+    return web.json_response(svar, headers={'Cache-Control': 'no-store'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
+
+
+async def start(app):
+    app['session'] = aiohttp.ClientSession(trust_env=True, headers={'User-Agent': 'levendekort-live'})
+    app['opgaver'] = [asyncio.create_task(f(app)) for f in (koereplan_loekke, fly_loekke, skibe_loekke)]
+
+
+async def stop(app):
+    for o in app['opgaver']: o.cancel()
+    await app['session'].close()
+
+
+def lav_app():
+    app = web.Application()
+    app.router.add_get('/live/sund', lambda r: web.Response(text='ok\n'))
+    app.router.add_get('/live/{by}', live)
+    if os.environ.get('LIVE_STATISK'):
+        async def forside(request):
+            sti = request.match_info.get('sti', '')
+            fil = WEB / sti
+            if fil.is_dir(): fil = fil / 'index.html'
+            if not fil.is_file() or WEB not in fil.resolve().parents: raise web.HTTPNotFound()
+            return web.FileResponse(fil)
+        app.router.add_get('/{sti:.*}', forside)
+    app.on_startup.append(start); app.on_cleanup.append(stop)
+    return app
+
+
+if __name__ == '__main__':
+    logging.basicConfig(level=logging.INFO, format='%(asctime)s %(name)s %(message)s')
+    web.run_app(lav_app(), port=int(os.environ.get('LIVE_PORT', 8081)), access_log=None)

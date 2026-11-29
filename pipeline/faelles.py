@@ -53,3 +53,25 @@ def vand(x0, y0, w, h):
         v += a * np.sin(x * fx * 6.283 + y * fy * 6.283 + 900 * fx)
     basis = np.array([128, 104, 24], np.float32)  # BGR: rolig blågrøn
     return np.clip(basis + v[..., None] * np.array([1.0, .9, .5], np.float32), 0, 255).astype(np.uint8)
+
+
+def kortdata(by):
+    """Det, hjemmesiden og live-tjenesten skal vide om kortet: størrelse og omregning fra længde/bredde til
+    kortpixels. Kortet er så lille, at en lineær tilnærmelse rammer inden for en brøkdel af en pixel."""
+    from pyproj import Transformer
+    c = by.cfg
+    til_ll = Transformer.from_crs(25832, 4326, always_xy=True)
+    til_utm = Transformer.from_crs(4326, 25832, always_xy=True)
+    E0, N0 = til_utm.transform(c['center']['lon'], c['center']['lat'])
+    xs, ys = np.meshgrid(np.linspace(0, by.bredde, 9), np.linspace(0, by.hoejde, 9))
+    lon, lat = til_ll.transform(E0 + (xs - by.bredde / 2) * by.m, N0 + (by.hoejde / 2 - ys) * by.m / by.sin_e)
+    lon0, lat0 = c['center']['lon'], c['center']['lat']
+    A = np.c_[lon.ravel() - lon0, lat.ravel() - lat0, np.ones(lon.size)]
+    ax = np.linalg.lstsq(A, xs.ravel(), rcond=None)[0]; ay = np.linalg.lstsq(A, ys.ravel(), rcond=None)[0]
+    fejl = max(np.abs(A @ ax - xs.ravel()).max(), np.abs(A @ ay - ys.ravel()).max())
+    assert fejl < 1, f'lineær omregning afviger {fejl:.1f} px'
+    return {'by': by.slug, 'navn': c['navn'], 'bredde': by.bredde, 'hoejde': by.hoejde, 'meterPrPixel': by.m,
+            'elevationDeg': c['elevationDeg'], 'center': [c['center']['lon'], c['center']['lat']],
+            'bbox': [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())],
+            # x = px.x[0] * (lon - origo[0]) + px.x[1] * (lat - origo[1]) + px.x[2], og tilsvarende for y
+            'px': {'origo': [lon0, lat0], 'x': [float(v) for v in ax], 'y': [float(v) for v in ay]}}
