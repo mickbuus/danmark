@@ -214,7 +214,9 @@ async def skibe_loekke(app):
                     elif 'Latitude' in indhold:
                         kurs = indhold.get('Cog', 0)
                         retning = indhold.get('TrueHeading', 511)
-                        s.update(lon=indhold['Longitude'], lat=indhold['Latitude'], fart=(indhold.get('Sog') or 0) * KNOB,
+                        sog = indhold.get('Sog') or 0
+                        if sog >= 102.2: sog = 0      # 102,3 knob betyder "fart ukendt" i AIS; skibet står så stille
+                        s.update(lon=indhold['Longitude'], lat=indhold['Latitude'], fart=sog * KNOB,
                                  kurs=kurs if kurs < 360 else 0, retning=retning if retning < 360 else kurs, t=time.time())
         except Exception as fejl:
             log.warning('skibe: %s', fejl)
