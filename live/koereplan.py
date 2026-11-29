@@ -42,7 +42,7 @@ def byg(zipsti, kort, dag):
         for r in _laes(z, 'stops.txt'):
             try: stop[r['stop_id']] = (float(r['stop_lon']), float(r['stop_lat']))
             except ValueError: continue
-            navn[r['stop_id']] = r['stop_name'].split(' (')[0]   # 'Nytorv (Østeraagade / Aalborg)' -> 'Nytorv'
+            navn[r['stop_id']] = r['stop_name']
 
         def naer(lon, lat):
             return any(k.bbox[0] - MARGEN_GRADER[0] <= lon <= k.bbox[2] + MARGEN_GRADER[0] and
@@ -97,8 +97,8 @@ def byg(zipsti, kort, dag):
                 ud[slug].append({'id': f'{tur_id}{"g" if f else ""}', 'linje': rute.get('route_short_name', ''),
                                  'mod': t.get('trip_headsign', ''), 'type': _type(rute.get('route_type')),
                                  'spor': [(s + f, x, y) for s, x, y in spor],
-                                 # hele turens køreplan: (ankomst, afgang, stoppested, x, y)
-                                 'stop': [(ank + f, afg + f, navn.get(sid, ''), *map(round, k.px(*stop[sid])))
+                                 # hele turens køreplan: (ankomst, afgang, stoppested, x, y, stop-id)
+                                 'stop': [(ank + f, afg + f, navn.get(sid, ''), *map(round, k.px(*stop[sid])), sid)
                                           for ank, afg, sid in sorted(hele[tur_id])]})
     for liste in ud.values(): liste.sort(key=lambda t: t['spor'][0][0])
     return ud

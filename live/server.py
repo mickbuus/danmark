@@ -4,6 +4,7 @@
 GET /live/<by>  ->  hvad der bevæger sig på byens kort lige nu, i kortets pixelkoordinater:
   busser og tog efter køreplanen (spor for de næste minutter), fly (adsb.lol) og skibe (AIS via aisstream.io).
 GET /live/<by>/tur/<id>  ->  én turs rute på kortet og hele dens køreplan.
+GET /live/<by>/stop  ->  stoppestederne på kortet;  /live/<by>/stop/<id>  ->  de næste afgange derfra.
 Miljøvariable: LIVE_WEB (mappe med <by>/kort.json), LIVE_DATA (lager til køreplan), LIVE_PORT,
 AISSTREAM_NOEGLE (valgfri; uden den vises ingen skibe), GTFS_URL, og til test: LIVE_STATISK=1 (servér også
 hjemmesiden) og LIVE_FORSKYD_SEK (flyt køreplanens ur).
@@ -29,6 +30,7 @@ FORSKYD = float(os.environ.get('LIVE_FORSKYD_SEK', 0))   # kun til test: flyt k�
 
 kort = indlaes(WEB)
 ture = {}                      # by -> liste af ture (fra køreplanen)
+stoppesteder = {}              # by -> {stop-id: {navn, sted, x, y, afgange: [(afgang, tur-nr), ...]}} for stop på kortet
 plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
 skibe = {}                     # mmsi -> dict
@@ -58,6 +60,7 @@ async def koereplan_loekke(app):
                 zipsti = await hent_koereplan(app['session'])
                 ny = await asyncio.to_thread(koereplan.byg, zipsti, kort, dag)
                 ture.clear(); ture.update(ny)
+                stoppesteder.clear(); stoppesteder.update({by: stopregister(by) for by in ny})
                 plan.update(dag=dag, status='ok')
                 log.info('køreplan for %s: %s', dag, {b: len(t) for b, t in ny.items()})
             except Exception as fejl:
@@ -83,6 +86,37 @@ def koeretoejer(by, nu):
     return ud
 
 
+def del_navn(fuldt):
+    """'Nytorv (Østeraagade / Aalborg)' -> ('Nytorv', 'Østeraagade / Aalborg')"""
+    navn, _, rest = fuldt.partition(' (')
+    return navn, rest.rstrip(')')
+
+
+def stopregister(by):
+    """Stoppestederne på kortet med deres afgange i dag, sorteret efter tid."""
+    k, ud = kort[by], {}
+    for nr, t in enumerate(ture.get(by, [])):
+        for i, (ank, afg, fuldt, x, y, sid) in enumerate(t['stop']):
+            if not k.indenfor(x, y) or i == len(t['stop']) - 1: continue    # sidste stop er ikke en afgang
+            navn, sted = del_navn(fuldt)
+            ud.setdefault(sid, {'navn': navn, 'sted': sted, 'x': x, 'y': y, 'afgange': []})['afgange'].append((afg, nr))
+    for s in ud.values(): s['afgange'].sort()
+    return ud
+
+
+def afgange(by, sid, nu, antal=14):
+    s = stoppesteder.get(by, {}).get(sid)
+    if s is None or plan['dag'] is None: return None
+    midnat = datetime.combine(plan['dag'], datetime.min.time(), TZ).timestamp() - FORSKYD
+    sek, liste = nu - midnat, []
+    for afg, nr in s['afgange']:
+        if afg < sek - 30: continue
+        t = ture[by][nr]
+        liste.append({'tid': round(midnat + afg), 'linje': t['linje'], 'mod': t['mod'], 'type': t['type'], 'tur': t['id']})
+        if len(liste) >= antal: break
+    return {'id': sid, 'navn': s['navn'], 'sted': s['sted'], 'x': s['x'], 'y': s['y'], 'afgange': liste}
+
+
 def tur(by, tur_id):
     """Én turs rute på kortet og hele dens køreplan."""
     t = next((t for t in ture.get(by, []) if t['id'] == tur_id), None)
@@ -91,8 +125,8 @@ def tur(by, tur_id):
     k = kort[by]
     return {'id': t['id'], 'linje': t['linje'], 'mod': t['mod'], 'type': t['type'],
             'rute': [[p[1], p[2]] for p in t['spor']],
-            'stop': [{'navn': navn, 'ank': round(midnat + ank), 'afg': round(midnat + afg), 'x': x, 'y': y,
-                      'paaKort': k.indenfor(x, y)} for ank, afg, navn, x, y in t['stop']]}
+            'stop': [{'navn': del_navn(navn)[0], 'ank': round(midnat + ank), 'afg': round(midnat + afg), 'x': x, 'y': y,
+                      'paaKort': k.indenfor(x, y)} for ank, afg, navn, x, y, _ in t['stop']]}
 
 
 # ---------- Fly ----------
@@ -194,6 +228,24 @@ async def live_tur(request):
     return web.json_response(svar, headers={'Cache-Control': 'max-age=60'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
 
 
+def som_json(data, cache):
+    return web.json_response(data, headers={'Cache-Control': cache}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
+
+
+async def live_stop(request):
+    by = request.match_info['by']
+    if by not in kort: raise web.HTTPNotFound()
+    return som_json([{'id': sid, 'navn': s['navn'], 'sted': s['sted'], 'x': s['x'], 'y': s['y']}
+                     for sid, s in stoppesteder.get(by, {}).items()], 'max-age=300')
+
+
+async def live_afgange(request):
+    by = request.match_info['by']
+    svar = afgange(by, request.match_info['stop'], time.time()) if by in kort else None
+    if svar is None: raise web.HTTPNotFound()
+    return som_json(svar, 'no-store')
+
+
 async def start(app):
     app['session'] = aiohttp.ClientSession(trust_env=True, headers={'User-Agent': 'levendekort-live'})
     app['opgaver'] = [asyncio.create_task(f(app)) for f in (koereplan_loekke, fly_loekke, skibe_loekke)]
@@ -209,6 +261,8 @@ def lav_app():
     app.router.add_get('/live/sund', lambda r: web.Response(text='ok\n'))
     app.router.add_get('/live/{by}', live)
     app.router.add_get('/live/{by}/tur/{tur}', live_tur)
+    app.router.add_get('/live/{by}/stop', live_stop)
+    app.router.add_get('/live/{by}/stop/{stop}', live_afgange)
     if os.environ.get('LIVE_STATISK'):
         async def forside(request):
             sti = request.match_info.get('sti', '')

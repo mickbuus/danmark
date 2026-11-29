@@ -1,19 +1,31 @@
-// Tegner det, der bevæger sig, oven på kortet: busser og tog efter køreplanen, fly og skibe.
+// Tegner det, der bevæger sig, oven på kortet: busser og tog efter køreplanen, fly og skibe - samt stoppesteder.
 // Tjenesten /live/<by> sender positioner i kortets pixelkoordinater; her flyttes de jævnt mellem svarene.
 (() => {
   const by = document.body.dataset.by;
   const laerred = document.getElementById('live');
   const status = document.getElementById('status');
   const maerkat = document.getElementById('maerkat');
+  const panel = document.getElementById('plan');
   if (!by || !laerred || !window.viser) return;
   const ctx = laerred.getContext('2d');
-  const FARVE = { bus: '#ffd23f', tog: '#c8102e', faerge: '#ffffff', skib: '#f4f1ea', fly: '#ffffff' };
-  const planboks = document.getElementById('plan');
+  const BLAEK = '#16323a';
+  const VOGN = {   // længde, bredde, højde i meter; tag-, side- og endefarve
+    bus: { l: 12, b: 2.55, h: 3.1, tag: '#ffe07a', side: '#ffd23f', ende: '#e0b020', tekst: BLAEK },
+    tog: { l: 75, b: 3.0, h: 4.0, tag: '#e8e8e8', side: '#c8102e', ende: '#9c0c24', tekst: BLAEK },
+  };
   const klokken = new Intl.DateTimeFormat('da-DK', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen' });
-  let data = null, forskydning = 0, mPrPx = 0.1, tegnede = [], valgt = null;
-  let valgtTur = null;   // den tur, hvis rute og køreplan vises
+  let data = null, forskydning = 0, mPrPx = 0.1, sinE = Math.SQRT1_2, cosE = Math.SQRT1_2;
+  let stoppesteder = [], tegnede = [], valgt = null;
+  let valgtTur = null;    // den tur, hvis rute og køreplan vises
+  let valgtStop = null;   // det stoppested, hvis afgange vises
 
-  fetch('kort.json').then(r => r.json()).then(k => { mPrPx = k.meterPrPixel; });
+  fetch('kort.json').then(r => r.json()).then(k => {
+    mPrPx = k.meterPrPixel; const e = k.elevationDeg * Math.PI / 180; sinE = Math.sin(e); cosE = Math.cos(e);
+  });
+  const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
+  hentStop(); setInterval(hentStop, 30 * 60 * 1000);
+
+  const nuTid = () => Date.now() / 1000 + forskydning;
 
   async function hent() {
     try {
@@ -22,6 +34,7 @@
       const d = await r.json();
       forskydning = d.nu - Date.now() / 1000;   // serverens ur i forhold til browserens
       data = d;
+      if (!stoppesteder.length) hentStop();
     } catch (e) { data = null; }
     opdaterStatus();
   }
@@ -29,7 +42,7 @@
   function opdaterStatus() {
     if (!status) return;
     if (!data) { status.textContent = 'Live-data er ikke tilgængelige lige nu.'; return; }
-    const nu = Date.now() / 1000 + forskydning;
+    const nu = nuTid();
     const paaKort = data.koeretoejer.filter(k => sted(k.spor, nu)).length;
     const dele = [];
     if (data.kilder.koeretoejer !== 'køreplan') dele.push(data.kilder.koeretoejer);
@@ -50,30 +63,60 @@
     let dx = b[1] - a[1], dy = b[2] - a[2];
     for (let j = i; Math.hypot(dx, dy) < 2 && j < spor.length - 1; j++) { dx = spor[j + 1][1] - spor[j][1]; dy = spor[j + 1][2] - spor[j][2]; }
     for (let j = i - 1; Math.hypot(dx, dy) < 2 && j > 0; j--) { dx = spor[j][1] - spor[j - 1][1]; dy = spor[j][2] - spor[j - 1][2]; }
-    return { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, v: Math.atan2(dy, dx) };
+    return { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, dx, dy };
   }
 
   function tilSkaerm(x, y) { return viser.viewport.imageToViewerElementCoordinates(new OpenSeadragon.Point(x, y)); }
 
-  function kasse(p, v, laengde, bredde, farve, tekst) {
-    ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(v);
-    ctx.fillStyle = 'rgb(0 0 0 / .28)'; rund(-laengde / 2 + 1.5, -bredde / 2 + 2.5, laengde, bredde, bredde * .3); ctx.fill();
-    ctx.fillStyle = farve; ctx.strokeStyle = '#16323a'; ctx.lineWidth = Math.max(1, bredde * .08);
-    rund(-laengde / 2, -bredde / 2, laengde, bredde, bredde * .3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = 'rgb(22 50 58 / .75)'; rund(laengde / 2 - bredde * .45, -bredde * .36, bredde * .25, bredde * .72, 1); ctx.fill(); // forrude
-    ctx.restore();
-    if (tekst && bredde >= 9) {
-      ctx.font = `600 ${Math.min(bredde * .78, 15)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-      ctx.fillStyle = farve === FARVE.tog ? '#fff' : '#16323a'; ctx.fillText(tekst, p.x, p.y + .5);
+  // En kasse i 3D, set i kortets egen skrå projektion (kameraet står i syd og kigger mod nord).
+  // p: skærmpunkt for kassens midte på jorden; (dx, dy): kørselsretning i kortpixels; mål i meter.
+  function vogn(p, dx, dy, type, skala, tekst) {
+    const v = VOGN[type] || VOGN.bus;
+    let oe = dx, no = -dy / sinE; const n = Math.hypot(oe, no) || 1; oe /= n; no /= n;   // retning på jorden (øst, nord)
+    let px = skala / mPrPx;                               // skærmpixels pr. meter mod øst
+    const mindst = type === 'tog' ? 60 : 17;              // hold køretøjet synligt, når der er zoomet langt ud
+    if (v.l * px < mindst) px = mindst / v.l;
+    const hjoerne = (a, b, h) => ({ x: p.x + (a * oe + b * no) * px, y: p.y - (a * no - b * oe) * px * sinE - h * px * cosE });
+    const L = v.l / 2, B = v.b / 2;
+    const bund = [hjoerne(L, B, 0), hjoerne(L, -B, 0), hjoerne(-L, -B, 0), hjoerne(-L, B, 0)];   // for-højre, for-venstre, bag-venstre, bag-højre
+    const top = [hjoerne(L, B, v.h), hjoerne(L, -B, v.h), hjoerne(-L, -B, v.h), hjoerne(-L, B, v.h)];
+    const flade = (pkt, farve) => { ctx.beginPath(); pkt.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fillStyle = farve; ctx.fill(); ctx.stroke(); };
+    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, px * .12); ctx.strokeStyle = BLAEK;
+    // skygge på jorden, forskudt lidt væk fra solen
+    ctx.save(); ctx.strokeStyle = 'transparent'; flade(bund.map(q => ({ x: q.x + px * 1.2, y: q.y - px * .5 })), 'rgb(0 0 0 / .25)'); ctx.restore();
+    // de sider, der vender mod kameraet (mod syd): normalens nord-komposant er negativ
+    const sider = [
+      { i: 0, j: 1, nord: no, ende: true, for: true },       // front
+      { i: 1, j: 2, nord: oe, ende: false },                 // venstre side
+      { i: 2, j: 3, nord: -no, ende: true },                 // bagende
+      { i: 3, j: 0, nord: -oe, ende: false },                // højre side
+    ];
+    for (const s of sider) {
+      if (s.nord >= 0) continue;
+      flade([bund[s.i], bund[s.j], top[s.j], top[s.i]], s.ende ? v.ende : v.side);
+      // rudebånd
+      const mix = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
+      const ind = s.ende ? .12 : .04;
+      const a0 = mix(bund[s.i], bund[s.j], ind), a1 = mix(bund[s.i], bund[s.j], 1 - ind), b0 = mix(top[s.i], top[s.j], ind), b1 = mix(top[s.i], top[s.j], 1 - ind);
+      ctx.save(); ctx.strokeStyle = 'transparent';
+      flade([mix(a0, b0, .45), mix(a1, b1, .45), mix(a1, b1, .86), mix(a0, b0, .86)], s.for ? 'rgb(22 50 58 / .85)' : 'rgb(22 50 58 / .6)');
+      ctx.restore();
     }
+    flade(top, v.tag);
+    const midt = { x: (top[0].x + top[2].x) / 2, y: (top[0].y + top[2].y) / 2 };
+    const taghoejde = v.b * px * .8;
+    if (tekst && taghoejde >= 8) {
+      ctx.font = `700 ${Math.min(taghoejde, 16)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = v.tekst; ctx.fillText(tekst, midt.x, midt.y + .5);
+    }
+    return { midt, r: Math.max(v.l * px / 2, 14) };
   }
-  function rund(x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 
   function skrog(p, v, laengde, bredde) {
     ctx.save(); ctx.translate(p.x, p.y); ctx.rotate(v);
     ctx.beginPath(); ctx.moveTo(laengde / 2, 0); ctx.lineTo(laengde * .2, -bredde / 2); ctx.lineTo(-laengde / 2, -bredde / 2);
     ctx.lineTo(-laengde / 2, bredde / 2); ctx.lineTo(laengde * .2, bredde / 2); ctx.closePath();
-    ctx.fillStyle = FARVE.skib; ctx.strokeStyle = '#16323a'; ctx.lineWidth = 1.2; ctx.fill(); ctx.stroke();
+    ctx.fillStyle = '#f4f1ea'; ctx.strokeStyle = BLAEK; ctx.lineWidth = 1.2; ctx.fill(); ctx.stroke();
     ctx.fillStyle = '#c8553d'; ctx.fillRect(-laengde * .3, -bredde * .25, laengde * .25, bredde * .5);
     ctx.restore();
   }
@@ -85,53 +128,13 @@
     ctx.lineTo(-s * .4, -s * .05); ctx.lineTo(-s * .5, -s * .2); ctx.lineTo(-s * .56, -s * .2); ctx.lineTo(-s * .5, 0);
     ctx.lineTo(-s * .56, s * .2); ctx.lineTo(-s * .5, s * .2); ctx.lineTo(-s * .4, s * .05); ctx.lineTo(-s * .1, s * .07);
     ctx.lineTo(-s * .22, s * .5); ctx.lineTo(-s * .12, s * .5); ctx.lineTo(s * .1, s * .07); ctx.closePath(); ctx.fill();
-    if (alfa === 1) { ctx.strokeStyle = '#16323a'; ctx.lineWidth = 1; ctx.stroke(); }
+    if (alfa === 1) { ctx.strokeStyle = BLAEK; ctx.lineWidth = 1; ctx.stroke(); }
     ctx.restore();
-  }
-
-  function tegn() {
-    const dpr = window.devicePixelRatio || 1, w = laerred.clientWidth, h = laerred.clientHeight;
-    if (laerred.width !== Math.round(w * dpr) || laerred.height !== Math.round(h * dpr)) { laerred.width = Math.round(w * dpr); laerred.height = Math.round(h * dpr); }
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
-    tegnede = [];
-    if (data && viser.world.getItemCount()) {
-      const nu = Date.now() / 1000 + forskydning;
-      const skala = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));   // skærmpixels pr. kortpixel
-      const meter = m => m / mPrPx * skala;
-      if (valgtTur) tegnRute(valgtTur, nu);
-      for (const k of data.koeretoejer) {
-        const s = sted(k.spor, nu); if (!s) continue;
-        const p = tilSkaerm(s.x, s.y);
-        if (valgtTur && valgtTur.id === k.id) { ctx.beginPath(); ctx.arc(p.x, p.y, 20, 0, 7); ctx.fillStyle = 'rgb(255 255 255 / .55)'; ctx.fill(); ctx.strokeStyle = '#16323a'; ctx.lineWidth = 2; ctx.stroke(); }
-        const tog = k.type === 'tog';
-        const bredde = Math.max(meter(tog ? 3.2 : 2.6) * 1.6, 7), laengde = Math.max(meter(tog ? 75 : 12), bredde * (tog ? 5 : 2.2));
-        kasse(p, s.v, laengde, bredde, FARVE[k.type] || FARVE.bus, tog ? '' : k.linje);
-        tegnede.push({ p, r: Math.max(laengde / 2, 12), tur: k.id, tekst: `${tog ? 'Tog' : 'Bus'} ${k.linje} mod ${k.mod}`, note: 'efter køreplanen' });
-      }
-      for (const s of data.skibe) {
-        const dt = Math.min(nu - s.t, 120), p = tilSkaerm(s.x + s.vx * dt, s.y + s.vy * dt);
-        const laengde = Math.max(meter(s.laengde || 20), 16);
-        skrog(p, (s.retning - 90) * Math.PI / 180, laengde, Math.max(laengde * .28, 6));
-        tegnede.push({ p, r: Math.max(laengde / 2, 12), tekst: s.navn || 'Skib', note: `${s.fart} knob` });
-      }
-      for (const f of data.fly) {
-        const dt = Math.min(nu - f.t, 30), x = f.x + f.vx * dt, y = f.y + f.vy * dt;
-        const v = Math.atan2(f.vy, f.vx), str = Math.max(meter(38), 22);
-        flyver(tilSkaerm(x, y), v, str, .22, '#000');                 // skygge på jorden
-        const p = tilSkaerm(x, y - f.op); flyver(p, v, str, 1, FARVE.fly);
-        tegnede.push({ p, r: str / 2, tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t` });
-      }
-    }
-    if (valgt && maerkat) {
-      const ny = tegnede.find(t => t.tekst === valgt.tekst);
-      if (ny) { maerkat.style.left = `${ny.p.x}px`; maerkat.style.top = `${ny.p.y - ny.r - 8}px`; } else skjul();
-    }
-    requestAnimationFrame(tegn);
   }
 
   // Den valgte turs rute: en tydelig streg langs gaderne og en prik ved hvert stoppested på kortet.
   function tegnRute(t, nu) {
-    const farve = t.type === 'tog' ? FARVE.tog : '#0b6e99';
+    const farve = t.type === 'tog' ? '#c8102e' : '#0b6e99';
     ctx.lineJoin = ctx.lineCap = 'round';
     for (const [bredde, stil] of [[9, 'rgb(255 255 255 / .9)'], [5, farve]]) {
       ctx.beginPath();
@@ -146,23 +149,88 @@
     }
   }
 
+  function tegn() {
+    const dpr = window.devicePixelRatio || 1, w = laerred.clientWidth, h = laerred.clientHeight;
+    if (laerred.width !== Math.round(w * dpr) || laerred.height !== Math.round(h * dpr)) { laerred.width = Math.round(w * dpr); laerred.height = Math.round(h * dpr); }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+    tegnede = [];
+    if (viser.world.getItemCount()) {
+      const nu = nuTid();
+      const skala = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));   // skærmpixels pr. kortpixel
+      const meter = m => m / mPrPx * skala;
+      const synlig = p => p.x > -80 && p.y > -80 && p.x < w + 80 && p.y < h + 80;
+
+      // Stoppesteder: små skilte, når der er zoomet nok ind til at skelne dem.
+      if (skala >= 0.1) {
+        for (const s of stoppesteder) {
+          const p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
+          const aktiv = valgtStop && valgtStop.id === s.id, r = aktiv ? 9 : 6;
+          ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fillStyle = aktiv ? '#ffd23f' : '#fff'; ctx.fill();
+          ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke();
+          ctx.fillStyle = BLAEK; ctx.fillRect(p.x - r * .45, p.y - r * .3, r * .9, r * .6);   // lille bus-symbol
+          tegnede.push({ p, r: 11, stop: s, prioritet: 1 });
+        }
+      }
+      if (valgtTur) tegnRute(valgtTur, nu);
+
+      if (data) {
+        // Køretøjer tegnes bagfra og frem, så de forreste dækker de bageste.
+        const vogne = [];
+        for (const k of data.koeretoejer) { const s = sted(k.spor, nu); if (s) vogne.push({ k, s, p: tilSkaerm(s.x, s.y) }); }
+        vogne.sort((a, b) => a.p.y - b.p.y);
+        for (const { k, s, p } of vogne) {
+          if (!synlig(p)) continue;
+          const tog = k.type === 'tog';
+          if (valgtTur && valgtTur.id === k.id) { ctx.beginPath(); ctx.ellipse(p.x, p.y, 26, 26 * sinE, 0, 0, 7); ctx.fillStyle = 'rgb(255 255 255 / .6)'; ctx.fill(); ctx.strokeStyle = BLAEK; ctx.lineWidth = 2; ctx.stroke(); }
+          const o = vogn(p, s.dx, s.dy, tog ? 'tog' : 'bus', skala, tog ? '' : k.linje);
+          tegnede.push({ p: o.midt, r: o.r, tur: k.id, prioritet: 0 });
+        }
+        for (const s of data.skibe) {
+          const dt = Math.min(nu - s.t, 120), p = tilSkaerm(s.x + s.vx * dt, s.y + s.vy * dt);
+          const laengde = Math.max(meter(s.laengde || 20), 16);
+          skrog(p, (s.retning - 90) * Math.PI / 180, laengde, Math.max(laengde * .28, 6));
+          tegnede.push({ p, r: Math.max(laengde / 2, 12), tekst: s.navn || 'Skib', note: `${s.fart} knob`, prioritet: 0 });
+        }
+        for (const f of data.fly) {
+          const dt = Math.min(nu - f.t, 30), x = f.x + f.vx * dt, y = f.y + f.vy * dt;
+          const v = Math.atan2(f.vy, f.vx), str = Math.max(meter(38), 22);
+          flyver(tilSkaerm(x, y), v, str, .22, '#000');                 // skygge på jorden
+          const p = tilSkaerm(x, y - f.op); flyver(p, v, str, 1, '#fff');
+          tegnede.push({ p, r: str / 2, tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
+        }
+      }
+    }
+    if (valgt && maerkat) {
+      const ny = tegnede.find(t => t.tekst === valgt.tekst);
+      if (ny) { maerkat.style.left = `${ny.p.x}px`; maerkat.style.top = `${ny.p.y - ny.r - 8}px`; } else skjulMaerkat();
+    }
+    requestAnimationFrame(tegn);
+  }
+
+  // ---------- Panelet: køreplan for en tur, eller afgange fra et stoppested ----------
+  const el = (navn, tekst, klasse) => Object.assign(document.createElement(navn), { textContent: tekst || '', className: klasse || '' });
+  const maerke = (linje, type) => el('span', linje, 'linje' + (type === 'tog' ? ' tog' : ''));
+  function hoved(...indhold) {
+    const h = el('div', '', 'planhoved'); h.append(...indhold);
+    const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk'); luk.onclick = lukPanel; h.append(luk);
+    return h;
+  }
+  function lukPanel() { valgtTur = null; valgtStop = null; if (panel) panel.hidden = true; }
+  function skjulMaerkat() { valgt = null; if (maerkat) maerkat.hidden = true; }
+
   async function visTur(id) {
     try {
       const r = await fetch(`/live/${by}/tur/${encodeURIComponent(id)}`);
       if (!r.ok) throw new Error(r.status);
-      valgtTur = await r.json(); visPlan();
-    } catch (e) { lukTur(); }
+      valgtTur = await r.json(); valgtStop = null; tegnTurpanel(true);
+    } catch (e) { lukPanel(); }
   }
-  function lukTur() { valgtTur = null; if (planboks) planboks.hidden = true; }
 
-  // Køreplanen for den valgte tur: alle stop med tid; passerede stop er dæmpede, næste stop fremhævet.
-  function visPlan() {
-    if (!planboks || !valgtTur) return;
-    const t = valgtTur, nu = Date.now() / 1000 + forskydning;
-    const el = (navn, tekst, klasse) => Object.assign(document.createElement(navn), { textContent: tekst || '', className: klasse || '' });
-    const hoved = el('div', '', 'planhoved');
-    hoved.append(el('span', t.linje, 'linje' + (t.type === 'tog' ? ' tog' : '')), el('strong', `mod ${t.mod}`));
-    const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk køreplan'); luk.onclick = lukTur; hoved.append(luk);
+  // Alle turens stop med tid; passerede stop er dæmpede, næste stop fremhævet.
+  function tegnTurpanel(rul) {
+    if (!panel || !valgtTur) return;
+    const t = valgtTur, nu = nuTid(), gammel = panel.querySelector('ol');
+    const top = gammel ? gammel.scrollTop : 0;
     const liste = el('ol');
     const naeste = t.stop.findIndex(s => s.afg >= nu);
     t.stop.forEach((s, i) => {
@@ -170,22 +238,61 @@
       li.append(el('time', klokken.format(new Date(s.afg * 1000))), el('span', s.navn));
       liste.append(li);
     });
-    planboks.replaceChildren(hoved, liste, el('p', 'Tider efter køreplanen, ikke bussens faktiske position.', 'note'));
-    planboks.hidden = false;
-    const aktuel = liste.querySelector('.naeste'); if (aktuel) liste.scrollTop = Math.max(aktuel.offsetTop - liste.offsetTop - 40, 0);
+    panel.replaceChildren(hoved(maerke(t.linje, t.type), el('strong', `mod ${t.mod}`)), liste, el('p', 'Tider efter køreplanen, ikke bussens faktiske position.', 'note'));
+    panel.setAttribute('aria-label', `Køreplan for ${t.type === 'tog' ? 'tog' : 'bus'} ${t.linje}`);
+    panel.hidden = false;
+    const aktuel = liste.querySelector('.naeste');
+    liste.scrollTop = rul ? (aktuel ? Math.max(aktuel.offsetTop - liste.offsetTop - 40, 0) : 0) : top;
   }
-  setInterval(() => { if (valgtTur && planboks && !planboks.hidden) { const top = planboks.querySelector('ol').scrollTop; visPlan(); planboks.querySelector('ol').scrollTop = top; } }, 30000);
-  document.addEventListener('keydown', e => { if (e.key === 'Escape') { lukTur(); skjul(); } });
 
-  function skjul() { valgt = null; if (maerkat) maerkat.hidden = true; }
+  async function visStop(s) {
+    try {
+      const r = await fetch(`/live/${by}/stop/${encodeURIComponent(s.id)}`, { cache: 'no-store' });
+      if (!r.ok) throw new Error(r.status);
+      valgtStop = await r.json(); valgtTur = null; tegnStoppanel();
+    } catch (e) { lukPanel(); }
+  }
+
+  // De næste afgange fra stoppestedet. Et klik på en afgang viser den bus' rute og køreplan.
+  function tegnStoppanel() {
+    if (!panel || !valgtStop) return;
+    const s = valgtStop, nu = nuTid();
+    const titel = el('div', '', 'stopnavn'); titel.append(el('strong', s.navn)); if (s.sted) titel.append(el('span', s.sted));
+    const liste = el('ol', '', 'afgange');
+    for (const a of s.afgange) {
+      const min = Math.round((a.tid - nu) / 60);
+      const li = el('li'), knap = el('button'); knap.type = 'button';
+      knap.append(el('time', klokken.format(new Date(a.tid * 1000))), maerke(a.linje, a.type), el('span', a.mod, 'mod'),
+        el('span', min <= 0 ? 'nu' : min < 60 ? `${min} min` : '', 'om'));
+      knap.onclick = () => visTur(a.tur);
+      li.append(knap); liste.append(li);
+    }
+    if (!s.afgange.length) liste.append(el('li', 'Ingen flere afgange i dag.', 'tom'));
+    panel.replaceChildren(hoved(titel), liste, el('p', 'Afgange efter køreplanen. Tryk på en afgang for at se ruten.', 'note'));
+    panel.setAttribute('aria-label', `Afgange fra ${s.navn}`);
+    panel.hidden = false;
+  }
+
+  setInterval(() => {
+    if (!panel || panel.hidden) return;
+    if (valgtTur) tegnTurpanel(false);
+    else if (valgtStop) visStop(valgtStop);
+  }, 30000);
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { lukPanel(); skjulMaerkat(); } });
+
   viser.addHandler('canvas-click', e => {
-    if (!e.quick || !maerkat) return;
-    const hit = tegnede.map(t => ({ t, d: Math.hypot(t.p.x - e.position.x, t.p.y - e.position.y) })).filter(o => o.d <= o.t.r + 8).sort((a, b) => a.d - b.d)[0];
-    if (!hit) { lukTur(); return skjul(); }
-    if (hit.t.tur) { skjul(); return visTur(hit.t.tur); }
-    lukTur();
-    valgt = hit.t; maerkat.hidden = false;
-    maerkat.replaceChildren(Object.assign(document.createElement('strong'), { textContent: hit.t.tekst }), Object.assign(document.createElement('span'), { textContent: hit.t.note }));
+    if (!e.quick) return;
+    const hit = tegnede.map(t => ({ t, d: Math.hypot(t.p.x - e.position.x, t.p.y - e.position.y) })).filter(o => o.d <= o.t.r + 6)
+      .sort((a, b) => a.t.prioritet - b.t.prioritet || a.d - b.d)[0];
+    skjulMaerkat();
+    if (!hit) return lukPanel();
+    if (hit.t.tur) return visTur(hit.t.tur);
+    if (hit.t.stop) return visStop(hit.t.stop);
+    lukPanel();
+    if (maerkat) {
+      valgt = hit.t; maerkat.hidden = false;
+      maerkat.replaceChildren(el('strong', hit.t.tekst), el('span', hit.t.note));
+    }
   });
 
   hent(); setInterval(hent, 10000); setInterval(opdaterStatus, 2000);

@@ -44,6 +44,19 @@ a { color: inherit; }
 .plan li.naeste time { color: var(--blaek); }
 .plan .note { margin: 0; padding: 7px 12px; font-size: 11.5px; color: var(--daempet); border-top: 1px solid #ddd6c8; }
 
+.stopnavn { flex: 1; min-width: 0; }
+.stopnavn strong, .stopnavn span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stopnavn span { font-size: 12px; color: var(--daempet); }
+.plan .afgange li { padding: 0; }
+.plan .afgange li.tom { padding: 10px 12px; color: var(--daempet); }
+.plan .afgange button { display: flex; align-items: center; gap: 8px; width: 100%; padding: 6px 12px; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.plan .afgange button:hover, .plan .afgange button:focus-visible { background: #fff4c7; outline: none; }
+.plan .afgange time { width: 2.9em; }
+.plan .afgange .linje { flex: none; min-width: 30px; padding: 1px 6px; border-radius: 7px; background: #ffd23f; border: 1.5px solid var(--blaek); font-weight: 700; font-size: 13px; text-align: center; }
+.plan .afgange .linje.tog { background: #c8102e; color: #fff; }
+.plan .afgange .mod { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.plan .afgange .om { flex: none; font-size: 12px; color: var(--daempet); }
+
 /* Forsiden */
 .forside { min-height: 100%; background: var(--papir); padding: 48px 16px; }
 .forside main { max-width: 760px; margin: 0 auto; }
