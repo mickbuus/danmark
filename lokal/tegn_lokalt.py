@@ -29,7 +29,11 @@ def hent(klasse, navn, **kw):
     except Exception: return klasse.from_pretrained(navn, torch_dtype=torch.float16, **kw)
 
 
-controlnet = hent(ControlNetModel, 'diffusers/controlnet-canny-sdxl-1.0')
+# Den fulde ControlNet (2,5 GB) kan ikke ligge på et 8 GB-kort ved siden af UNet'en (5 GB): CUDA out of memory.
+# Den lille udgave (0,3 GB) passer. Har kortet mere hukommelse: KONTROLNET=diffusers/controlnet-canny-sdxl-1.0
+KONTROLNET = os.environ.get('KONTROLNET', 'diffusers/controlnet-canny-sdxl-1.0-small')
+print('kontrolnet:', KONTROLNET, flush=True)
+controlnet = hent(ControlNetModel, KONTROLNET)
 vae = AutoencoderKL.from_pretrained('madebyollin/sdxl-vae-fp16-fix', torch_dtype=torch.float16)
 pipe = hent(StableDiffusionXLControlNetImg2ImgPipeline, 'stabilityai/stable-diffusion-xl-base-1.0', controlnet=controlnet, vae=vae)
 pipe.enable_model_cpu_offload()      # holder kun den del af modellen på kortet, der er i brug (nødvendigt med 8 GB)
