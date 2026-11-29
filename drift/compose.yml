@@ -1,0 +1,14 @@
+# Kører hjemmesiden som container på serverens fælles Docker-netværk "proxy".
+# Nginx Proxy Manager når den som levendekort:8080; ingen porte udgives på serveren.
+name: levendekort
+services:
+  levendekort:
+    image: levendekort:${LEVENDEKORT_TAG:-latest}
+    container_name: levendekort
+    restart: unless-stopped
+    read_only: true
+    tmpfs: [/tmp]
+    networks: [proxy]
+networks:
+  proxy:
+    external: true
