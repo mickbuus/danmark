@@ -30,7 +30,7 @@ def flytning(raa, tegnet):
     forrettet = cv2.remap(tegnet, xx + grund[..., 0], yy + grund[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
     rest = _dis.calc(_graa(raa), _graa(forrettet), None)
     rest = np.dstack([cv2.medianBlur(np.ascontiguousarray(rest[..., i]), 5) for i in (0, 1)])
-    rest = np.clip(cv2.GaussianBlur(rest, (0, 0), 36), -16, 16)
+    rest = np.clip(cv2.GaussianBlur(rest, (0, 0), 56), -14, 14)   # kun brede, rolige rettelser - ellers bliver lige linjer bølgede
     return (grund + rest).astype(np.float32)
 
 

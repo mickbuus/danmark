@@ -21,6 +21,9 @@ class By:
         self.hoejde = self.skridt * (self.raek - 1) + self.celle
         self.m = c['meterPrPixel']
         self.sin_e = math.sin(math.radians(c['elevationDeg']))
+        # Så mange pixels skæres af hele vejen rundt, før kortet lægges på hjemmesiden. Yderkanten har ingen
+        # nabocelle at hente indhold fra, når en celle er rettet på plads, og bliver derfor udtværet.
+        self.beskaer = c.get('beskaer', 0)
         self.ud = ROOT / 'out' / slug
         self.raa, self.tegnet = self.ud / 'raa', self.ud / 'tegnet'
 
@@ -63,14 +66,15 @@ def kortdata(by):
     til_ll = Transformer.from_crs(25832, 4326, always_xy=True)
     til_utm = Transformer.from_crs(4326, 25832, always_xy=True)
     E0, N0 = til_utm.transform(c['center']['lon'], c['center']['lat'])
+    b = by.beskaer
     xs, ys = np.meshgrid(np.linspace(0, by.bredde, 9), np.linspace(0, by.hoejde, 9))
     lon, lat = til_ll.transform(E0 + (xs - by.bredde / 2) * by.m, N0 + (by.hoejde / 2 - ys) * by.m / by.sin_e)
     lon0, lat0 = c['center']['lon'], c['center']['lat']
     A = np.c_[lon.ravel() - lon0, lat.ravel() - lat0, np.ones(lon.size)]
-    ax = np.linalg.lstsq(A, xs.ravel(), rcond=None)[0]; ay = np.linalg.lstsq(A, ys.ravel(), rcond=None)[0]
-    fejl = max(np.abs(A @ ax - xs.ravel()).max(), np.abs(A @ ay - ys.ravel()).max())
+    ax = np.linalg.lstsq(A, xs.ravel() - b, rcond=None)[0]; ay = np.linalg.lstsq(A, ys.ravel() - b, rcond=None)[0]   # i det beskårne korts pixels
+    fejl = max(np.abs(A @ ax - (xs.ravel() - b)).max(), np.abs(A @ ay - (ys.ravel() - b)).max())
     assert fejl < 1, f'lineær omregning afviger {fejl:.1f} px'
-    return {'by': by.slug, 'navn': c['navn'], 'bredde': by.bredde, 'hoejde': by.hoejde, 'meterPrPixel': by.m,
+    return {'by': by.slug, 'navn': c['navn'], 'bredde': by.bredde - 2 * b, 'hoejde': by.hoejde - 2 * b, 'meterPrPixel': by.m,
             'elevationDeg': c['elevationDeg'], 'center': [c['center']['lon'], c['center']['lat']],
             'bbox': [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())],
             # x = px.x[0] * (lon - origo[0]) + px.x[1] * (lat - origo[1]) + px.x[2], og tilsvarende for y

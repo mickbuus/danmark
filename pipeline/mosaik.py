@@ -56,22 +56,25 @@ def tilpas(ny, gl, ok):
     graa = lambda b: cv2.cvtColor(b, cv2.COLOR_BGR2GRAY)
     udloeb = np.clip(1 - (np.arange(C, dtype=np.float32) - O) / UDLOEB, 0, 1)      # 1 i overlappet, 0 længere inde
 
-    def maalt(a, b, m):      # glat flytning fra a til b, kun regnet ud fra pixels med rigtigt indhold
+    def maalt(a, b, m, lodret):   # glat flytning fra a til b, kun regnet ud fra pixels med rigtigt indhold
         f = _dis.calc(graa(a), graa(b), None); m = m.astype(np.float32)[..., None]
-        return cv2.GaussianBlur(f * m, (0, 0), 20) / np.maximum(cv2.GaussianBlur(m, (0, 0), 20)[..., None], .05)
+        # Meget glat på langs af sømmen (ellers bliver lige gader bølgede), mindre på tværs.
+        sx, sy = (16, 90) if lodret else (90, 16)
+        glat = lambda v: cv2.GaussianBlur(v, (0, 0), sigmaX=sx, sigmaY=sy)
+        return glat(f * m) / np.maximum(glat(m)[..., None] if glat(m).ndim == 2 else glat(m), .05)
 
     if ok[:, :O].mean() > .3:
-        f = maalt(gl[:, :O], ny[:, :O], ok[:, :O])
+        f = maalt(gl[:, :O], ny[:, :O], ok[:, :O], True)
         kant = cv2.GaussianBlur(f[:, O - 32:].mean(1, keepdims=True), (1, 0), 40, sigmaY=40)   # meget rolig på langs
         hel = np.repeat(kant, C, 1); hel[:, :O] = f
         w = np.repeat(udloeb[None, :, None], C, 0); felt += hel * w; vaegt += w
     if ok[:O, :].mean() > .3:
-        f = maalt(gl[:O, :], ny[:O, :], ok[:O, :])
+        f = maalt(gl[:O, :], ny[:O, :], ok[:O, :], False)
         kant = cv2.GaussianBlur(f[O - 32:, :].mean(0, keepdims=True), (0, 1), 40, sigmaY=0.1)
         hel = np.repeat(kant, C, 0); hel[:O, :] = f
         w = np.repeat(udloeb[:, None, None], C, 1); felt += hel * w; vaegt += w
     if not vaegt.any(): return ny
-    felt = cv2.GaussianBlur(np.clip(felt / np.maximum(vaegt, 1), -16, 16), (0, 0), 6)
+    felt = cv2.GaussianBlur(np.clip(felt / np.maximum(vaegt, 1), -12, 12), (0, 0), 8)
     yy, xx = np.mgrid[0:C, 0:C].astype(np.float32)
     return cv2.remap(ny, xx + felt[..., 0], yy + felt[..., 1], cv2.INTER_CUBIC, borderMode=cv2.BORDER_REPLICATE)
 
@@ -88,7 +91,13 @@ def laeg_vand(kort, raa_maske):
     tegne huse ude i fjorden, og de skal dækkes. Lige ved kajen (få pixels) følger vandet dog modellens egen
     tegnede kant, så kaj og vand mødes uden hak og lyse rande."""
     h, w = kort.shape[:2]
-    naer = cv2.dilate(raa_maske, np.ones((41, 41), np.uint8)) > 0
+    # Kajkanter er lige. Fotoets vandkant rettes ud til rette linjer og rykkes få pixels ind over kajen, så den
+    # dækker den ujævne rand, modellen tegner langs vandet.
+    lige = np.zeros_like(raa_maske)
+    for omrids in cv2.findContours(raa_maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
+        cv2.fillPoly(lige, [cv2.approxPolyDP(omrids, 7, True)], 255)
+    raa_maske = cv2.dilate(lige, np.ones((17, 17), np.uint8))
+    naer = cv2.dilate(raa_maske, np.ones((13, 13), np.uint8)) > 0
     m = ((raa_maske > 0) | (blaagroen(kort) & naer)).astype(np.uint8)
     n, maerker = cv2.connectedComponents(m, connectivity=4)
     med = np.zeros(n, bool); med[np.unique(maerker[raa_maske > 0])] = True; med[0] = False
