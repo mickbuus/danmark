@@ -6,7 +6,7 @@ const viser = OpenSeadragon({
   visibilityRatio: 1,
   constrainDuringPan: true,
   minZoomImageRatio: 1,
-  maxZoomPixelRatio: 2,
+  maxZoomPixelRatio: 1.25,
   defaultZoomLevel: 0,
   homeFillsViewer: true,
   animationTime: 0.6,

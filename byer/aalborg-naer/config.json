@@ -1,0 +1,11 @@
+{
+  "navn": "Aalborg (nærprøve)",
+  "center": { "lat": 57.0486, "lon": 9.9236, "terraenDvr90": 3 },
+  "meterPrPixel": 0.1075,
+  "elevationDeg": 45,
+  "celle": 1024,
+  "overlap": 128,
+  "kolonner": 2,
+  "raekker": 2,
+  "skraafoto": { "collection": "skraafotos2025", "direction": "north" }
+}
