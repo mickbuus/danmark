@@ -3,9 +3,10 @@
   "version": "1.0.0",
   "description": "Illustreret, levende miniaturekort over Aalborg",
   "scripts": {
-    "render": "NODE_USE_ENV_PROXY=1 node pipeline/render.mjs",
+    "render": "python3 pipeline/skraafoto.py",
     "stylize": "NODE_USE_ENV_PROXY=1 node pipeline/stylize.mjs",
-    "stitch": "node pipeline/stitch.mjs"
+    "stitch": "node pipeline/stitch.mjs",
+    "render:google": "NODE_USE_ENV_PROXY=1 node pipeline/render.mjs"
   },
   "repository": {
     "type": "git",

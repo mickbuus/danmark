@@ -1,0 +1,12 @@
+{
+  "name": "aalborg-havnefront",
+  "center": { "lat": 57.0470, "lon": 9.9245, "height": 42, "groundDvr90": 3 },
+  "headingDeg": 0,
+  "elevationDeg": 45,
+  "tileSizePx": 1024,
+  "tileGroundWidthM": 220,
+  "cols": 5,
+  "rows": 4,
+  "errorTarget": 2,
+  "skraafoto": { "collection": "skraafotos2025", "direction": "north" }
+}

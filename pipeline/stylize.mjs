@@ -1,4 +1,4 @@
-// Gentegner de rå fliser som illustration med OpenAI's billedmodel.
+// Gentegner de rå fliser (skråfoto-udsnit) som illustration med OpenAI's billedmodel.
 // Brug: npm run stylize -- [--only col,row] [--force] [--quality high|medium|low] [--model gpt-image-2]
 // Nøgle: OPENAI_API_KEY i miljøet (eller en proxy der selv sætter Authorization).
 import fs from 'node:fs/promises';
@@ -18,15 +18,19 @@ const rawDir = opt('--in', path.join(root, 'out', cfg.name, 'raw'));
 const outDir = opt('--out', path.join(root, 'out', cfg.name, 'styled'));
 const KEY = process.env.OPENAI_API_KEY || 'proxy-injected';
 
-export const PROMPT = `Redraw this aerial 3D-scan image as a clean, hand-illustrated isometric city map tile.
-Keep every building, street, tree, quay, bridge and waterline in exactly the same position, shape, size and
-perspective as in the input - this tile must line up pixel-for-pixel with its neighbours, so do not move,
-add, remove or crop anything, and keep the content running all the way to every edge with no border,
-frame, vignette or margin. Style: crisp detailed illustration like a modern miniature city game - clean
-straight building edges, tidy roofs with real Danish colours (red tile, grey slate, copper green), simplified
-but recognisable facades with windows, soft even daylight from the upper left with gentle short shadows,
-calm teal-blue water with subtle ripples, lush green trees as rounded clumps, light warm-grey streets and
-cobbled squares. Remove scan artefacts, melted geometry, blur, cars, people and photographic noise.
+export const PROMPT = `Redraw this oblique aerial photo of a Danish city as a clean, hand-illustrated isometric city map tile.
+This is a faithful tracing job, not a creative one: keep every building, roof, street, courtyard, car park,
+lawn, tree, quay and waterline in exactly the same position, shape, size and perspective as in the photo.
+The tile must line up pixel-for-pixel with its neighbours, so do not move, add, remove, merge or crop
+anything, and keep the content running all the way to every edge with no border, frame or margin.
+Never invent features: draw water ONLY where the photo clearly shows open water (a fjord or harbour basin) -
+dark flat roofs, shadows, asphalt and car parks are NOT water and must stay roofs, shadows, asphalt and car
+parks. Keep each surface what it is: asphalt stays asphalt, a car park stays an open paved car park with
+faint bay markings, a flat grey roof stays a flat grey roof, a red tile roof stays red tile.
+Style: crisp detailed illustration like a modern miniature city game - clean straight building edges, tidy
+roofs in their real colours, simplified but recognisable facades with rows of windows, soft even daylight
+with gentle short shadows, lush green trees as rounded clumps, light warm-grey streets and paving, and calm
+teal-blue water where there really is water. Remove blur, cars, people and photographic noise.
 No text, no labels, no logos.`;
 
 await fs.mkdir(outDir, { recursive: true });
@@ -48,9 +52,16 @@ async function one(f) {
   form.set('quality', quality);
   form.set('image', new Blob([await fs.readFile(path.join(rawDir, f))], { type: 'image/png' }), f);
   for (let attempt = 1; attempt <= 3; attempt++) {
-    const r = await fetch('https://api.openai.com/v1/images/edits', {
-      method: 'POST', headers: { Authorization: `Bearer ${KEY}` }, body: form,
-    });
+    let r;
+    try {
+      r = await fetch('https://api.openai.com/v1/images/edits', {
+        method: 'POST', headers: { Authorization: `Bearer ${KEY}` }, body: form,
+      });
+    } catch (e) {
+      console.error(`${f}: forsøg ${attempt} mistede forbindelsen (${e.cause?.code || e.message})`);
+      await new Promise(s => setTimeout(s, 5000 * attempt));
+      continue;
+    }
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.data?.[0]?.b64_json) {
       await fs.writeFile(path.join(outDir, f), Buffer.from(j.data[0].b64_json, 'base64'));
