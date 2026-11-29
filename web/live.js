@@ -38,7 +38,7 @@
   // 0 = fuldt dagslys, 1 = nat. Overgangen ligger fra solen står 6 grader over til 6 grader under horisonten.
   const moerke = () => Math.min(Math.max((6 - solhoejde(nuTid(), centrum[0], centrum[1])) / 12, 0), 1);
 
-  fetch('kort.json').then(r => r.json()).then(k => {
+  fetch('kort.json', { cache: 'no-cache' }).then(r => r.json()).then(k => {
     mPrPx = k.meterPrPixel; const e = k.elevationDeg * Math.PI / 180; sinE = Math.sin(e); cosE = Math.cos(e);
     centrum = k.center;
   });

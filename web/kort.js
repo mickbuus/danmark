@@ -1,7 +1,6 @@
 // Viser en bys tegnede kort som et zoombart billede.
 const viser = window.viser = OpenSeadragon({
   id: 'kort',
-  tileSources: 'kort.dzi',
   showNavigationControl: false,
   visibilityRatio: 1,
   constrainDuringPan: true,
@@ -14,3 +13,5 @@ const viser = window.viser = OpenSeadragon({
 });
 document.getElementById('ind').addEventListener('click', () => { viser.viewport.zoomBy(1.6); viser.viewport.applyConstraints(); });
 document.getElementById('ud').addEventListener('click', () => { viser.viewport.zoomBy(1 / 1.6); viser.viewport.applyConstraints(); });
+// kort.json peger på den gældende udgave af zoomfliserne og må aldrig komme fra browserens lager.
+fetch('kort.json', { cache: 'no-cache' }).then(r => r.json()).then(k => viser.open(k.fliser));
