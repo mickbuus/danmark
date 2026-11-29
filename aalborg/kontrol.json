@@ -1,0 +1,440 @@
+{
+ "0,0": {
+  "lighed": 0.554,
+  "flytning": 37.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,0": {
+  "lighed": 0.764,
+  "flytning": 21.5,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,0": {
+  "lighed": 0.612,
+  "flytning": 7.4,
+  "vand": 0.08,
+  "godkendt": true
+ },
+ "3,0": {
+  "lighed": 0.527,
+  "flytning": 28.0,
+  "vand": 0.477,
+  "godkendt": true
+ },
+ "4,0": {
+  "lighed": 0.579,
+  "flytning": 17.7,
+  "vand": 0.855,
+  "godkendt": true
+ },
+ "0,1": {
+  "lighed": 0.583,
+  "flytning": 35.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,1": {
+  "lighed": 0.606,
+  "flytning": 38.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,1": {
+  "lighed": 0.706,
+  "flytning": 16.2,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,1": {
+  "lighed": 0.582,
+  "flytning": 20.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,1": {
+  "lighed": 0.619,
+  "flytning": 12.4,
+  "vand": 0.018,
+  "godkendt": true
+ },
+ "5,1": {
+  "lighed": 0.469,
+  "flytning": 40.3,
+  "vand": 0.239,
+  "godkendt": true
+ },
+ "6,1": {
+  "lighed": 0.784,
+  "flytning": 72.8,
+  "vand": 0.653,
+  "godkendt": false
+ },
+ "7,1": {
+  "lighed": 0.593,
+  "flytning": 27.7,
+  "vand": 0.938,
+  "godkendt": true
+ },
+ "0,2": {
+  "lighed": 0.706,
+  "flytning": 58.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,2": {
+  "lighed": 0.666,
+  "flytning": 26.7,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,2": {
+  "lighed": 0.676,
+  "flytning": 23.5,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,2": {
+  "lighed": 0.614,
+  "flytning": 8.4,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,2": {
+  "lighed": 0.628,
+  "flytning": 19.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,2": {
+  "lighed": 0.744,
+  "flytning": 12.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,2": {
+  "lighed": 0.726,
+  "flytning": 54.6,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,2": {
+  "lighed": 0.581,
+  "flytning": 8.1,
+  "vand": 0.093,
+  "godkendt": true
+ },
+ "8,2": {
+  "lighed": 0.704,
+  "flytning": 47.4,
+  "vand": 0.334,
+  "godkendt": true
+ },
+ "9,2": {
+  "lighed": 0.811,
+  "flytning": 47.1,
+  "vand": 0.477,
+  "godkendt": true
+ },
+ "0,3": {
+  "lighed": 0.757,
+  "flytning": 11.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,3": {
+  "lighed": 0.602,
+  "flytning": 14.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,3": {
+  "lighed": 0.669,
+  "flytning": 10.5,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,3": {
+  "lighed": 0.679,
+  "flytning": 14.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,3": {
+  "lighed": 0.623,
+  "flytning": 22.4,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,3": {
+  "lighed": 0.625,
+  "flytning": 28.5,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,3": {
+  "lighed": 0.783,
+  "flytning": 42.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,3": {
+  "lighed": 0.656,
+  "flytning": 22.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "8,3": {
+  "lighed": 0.518,
+  "flytning": 55.5,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "9,3": {
+  "lighed": 0.758,
+  "flytning": 13.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "0,4": {
+  "lighed": 0.811,
+  "flytning": 18.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,4": {
+  "lighed": 0.623,
+  "flytning": 17.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,4": {
+  "lighed": 0.566,
+  "flytning": 18.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,4": {
+  "lighed": 0.85,
+  "flytning": 56.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,4": {
+  "lighed": 0.604,
+  "flytning": 27.6,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,4": {
+  "lighed": 0.701,
+  "flytning": 51.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,4": {
+  "lighed": 0.796,
+  "flytning": 39.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,4": {
+  "lighed": 0.687,
+  "flytning": 19.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "8,4": {
+  "lighed": 0.639,
+  "flytning": 23.6,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "9,4": {
+  "lighed": 0.741,
+  "flytning": 34.4,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "0,5": {
+  "lighed": 0.773,
+  "flytning": 19.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,5": {
+  "lighed": 0.562,
+  "flytning": 34.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,5": {
+  "lighed": 0.445,
+  "flytning": 13.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,5": {
+  "lighed": 0.762,
+  "flytning": 14.2,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,5": {
+  "lighed": 0.695,
+  "flytning": 13.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,5": {
+  "lighed": 0.766,
+  "flytning": 34.2,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,5": {
+  "lighed": 0.82,
+  "flytning": 52.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,5": {
+  "lighed": 0.658,
+  "flytning": 58.6,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "8,5": {
+  "lighed": 0.654,
+  "flytning": 29.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "9,5": {
+  "lighed": 0.569,
+  "flytning": 30.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "0,6": {
+  "lighed": 0.542,
+  "flytning": 47.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,6": {
+  "lighed": 0.569,
+  "flytning": 45.8,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,6": {
+  "lighed": 0.527,
+  "flytning": 40.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,6": {
+  "lighed": 0.642,
+  "flytning": 28.2,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,6": {
+  "lighed": 0.543,
+  "flytning": 45.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,6": {
+  "lighed": 0.577,
+  "flytning": 37.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,6": {
+  "lighed": 0.323,
+  "flytning": 33.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,6": {
+  "lighed": 0.447,
+  "flytning": 34.7,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "8,6": {
+  "lighed": 0.466,
+  "flytning": 26.0,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "9,6": {
+  "lighed": 0.622,
+  "flytning": 4.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "0,7": {
+  "lighed": 0.504,
+  "flytning": 24.7,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "1,7": {
+  "lighed": 0.699,
+  "flytning": 28.2,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "2,7": {
+  "lighed": 0.37,
+  "flytning": 10.6,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "3,7": {
+  "lighed": 0.722,
+  "flytning": 14.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "4,7": {
+  "lighed": 0.612,
+  "flytning": 21.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "5,7": {
+  "lighed": 0.568,
+  "flytning": 49.9,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "6,7": {
+  "lighed": 0.48,
+  "flytning": 47.3,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "7,7": {
+  "lighed": 0.541,
+  "flytning": 34.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "8,7": {
+  "lighed": 0.571,
+  "flytning": 32.1,
+  "vand": 0.0,
+  "godkendt": true
+ },
+ "9,7": {
+  "lighed": 0.611,
+  "flytning": 24.1,
+  "vand": 0.0,
+  "godkendt": true
+ }
+}
