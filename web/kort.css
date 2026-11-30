@@ -29,6 +29,8 @@ a { color: inherit; }
 
 /* Nattemørke: et blåt lag ganges ind over kortet. Køretøjerne tegnes ovenpå og står derfor oplyste. */
 #lys { position: fixed; inset: 0; background: #2b3a78; mix-blend-mode: multiply; opacity: 0; pointer-events: none; transition: opacity 2s; }
+#lys[hidden] { display: none; }
+.fpsmaaler { position: fixed; top: 8px; right: 8px; z-index: 9; padding: 3px 8px; border-radius: 6px; background: rgb(0 0 0 / .7); color: #fff; font: 600 12px ui-monospace, monospace; pointer-events: none; }
 #live, .live-gl { position: fixed; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .maerkat { position: fixed; transform: translate(-50%, -100%); padding: 6px 10px; border-radius: 10px; background: var(--blaek); color: #fff;
   font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 2px 10px rgb(0 0 0 / .3); }

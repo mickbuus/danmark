@@ -12,10 +12,19 @@
   // og laget lægges oven på kortet.
   const lag = document.createElement('canvas'), lagCtx = lag.getContext('2d');
   // Med WebGL tegnes køretøjerne på et lærred for sig under 2D-lærredet (gl.js); ellers på 2D-laget ovenfor.
+  // Afprøvning på telefonen: ?fps viser billeder pr. sekund; ?uden=biler,koeretoejer,skilte,lys,regn,live slår dele fra.
+  const adr = new URLSearchParams(location.search), UDEN = new Set((adr.get('uden') || '').split(',').filter(Boolean));
+  let lysVaerdi = null;
+  if (adr.has('fps')) {
+    const maaler = Object.assign(document.createElement('div'), { className: 'fpsmaaler' }); document.body.append(maaler);
+    let antal = 0, t0 = performance.now();
+    const tael = nu => { antal++; if (nu - t0 > 1000) { maaler.textContent = `${Math.round(antal * 1000 / (nu - t0))} fps · ${glLag ? 'WebGL' : '2D'} · ${window.viser && viser.drawer ? viser.drawer.getType() : ''}`; antal = 0; t0 = nu; } requestAnimationFrame(tael); }; requestAnimationFrame(tael);
+  }
+  if (UDEN.has('biler') && window.trafik) trafik.paa = false;
   const ctx2d = ctx, glLaerred = document.createElement('canvas');
   glLaerred.className = 'live-gl'; glLaerred.setAttribute('aria-hidden', 'true'); laerred.before(glLaerred);
   let glLag = null;
-  try { glLag = window.lavGLLag ? lavGLLag(glLaerred, ctx2d) : null; } catch (e) { glLag = null; }
+  try { glLag = window.lavGLLag && adr.get('lag') !== '2d' ? lavGLLag(glLaerred, ctx2d) : null; } catch (e) { glLag = null; }
   if (!glLag) glLaerred.remove();
   let skjulLille = null;   // masken skaleret ned til højst 4096 px (mange telefoners grænse for teksturer)
   const skjul = new Image(); let skjulKlar = false, skjulPrik = null;
@@ -51,6 +60,7 @@
   let foelg = false;      // kortet glider med den valgte bus
   let centrum = [9.92, 57.05];
   const lys = document.getElementById('lys'), vejrlinje = document.getElementById('vejr');
+  if (UDEN.has('lys') && lys) lys.hidden = true;
   // Vejrkoder (WMO) -> kort dansk tekst
   const VEJRTEKST = k => k == null ? '' : k === 0 ? 'klart' : k <= 2 ? 'let skyet' : k === 3 ? 'overskyet' : k <= 48 ? 'tåge' : k <= 57 ? 'støvregn'
     : k <= 67 ? 'regn' : k <= 77 ? 'sne' : k <= 82 ? 'regnbyger' : k <= 86 ? 'snebyger' : 'torden';
@@ -370,9 +380,9 @@
         ctx.strokeStyle = 'rgb(22 50 58 / .55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(jord.x, jord.y); ctx.lineTo(p.x, p.y + r); ctx.stroke();
         ctx.fillStyle = BLAEK; ctx.beginPath(); ctx.arc(jord.x, jord.y, 2.5, 0, 7); ctx.fill();
       }
-      ctx.shadowColor = 'rgb(0 0 0 / .3)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+      ctx.beginPath(); ctx.arc(p.x + 1, p.y + 2, r, 0, 7); ctx.fillStyle = 'rgb(0 0 0 / .22)'; ctx.fill();   // skygge (slørede skygger er dyre på telefoner)
       ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fillStyle = aktiv ? '#ffd23f' : '#f6f3ec'; ctx.fill();
-      ctx.shadowColor = 'transparent'; ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke();
       ctx.fillStyle = BLAEK; ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillText(SYMBOL[s.type] || '★', p.x, p.y + 1);
       if (skala >= .3) {
@@ -394,7 +404,10 @@
     tegnede = [];
     let foelgTil = null;
     const nat = moerke();
-    if (lys) lys.style.opacity = (nat * .38).toFixed(3);
+    if (lys && !UDEN.has('lys')) {   // skriv kun til siden, når mørket faktisk ændrer sig (hvert billede koster)
+      const o = (nat * .38).toFixed(2);
+      if (o !== lysVaerdi) { lysVaerdi = o; lys.style.opacity = o; lys.hidden = o === '0.00'; }
+    }
     if (viser.world.getItemCount()) {
       const nu = nuTid();
       const skala = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));   // skærmpixels pr. kortpixel
@@ -453,6 +466,7 @@
           } });
         }
       }
+      if (UDEN.has('koeretoejer')) ting.length = 0;
       ting.sort((a, b) => a.y - b.y);
       // Busser, tog og biler hører til på jorden: de tegnes på laget, alt uden for kortets kant skæres væk, og det,
       // der står bag et hus, viskes ud.
@@ -500,9 +514,9 @@
           tegnede.push({ p, r: str / 2, noegle: 'fly:' + (f.id || f.navn), tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
         }
       }
-      tegnSteder(skala, synlig);
+      if (!UDEN.has('skilte')) tegnSteder(skala, synlig);
     }
-    nedboer(w, h);
+    if (!UDEN.has('regn')) nedboer(w, h);
     if (foelg) {
       if (foelgTil) viser.viewport.panTo(viser.viewport.imageToViewportCoordinates(foelgTil.x, foelgTil.y), true);
       else if (valgtTur && data) saetFoelg(false);     // bussen har forladt kortet
@@ -638,5 +652,5 @@
   });
 
   hent(); setInterval(hent, 10000); setInterval(opdaterStatus, 2000);
-  requestAnimationFrame(tegn);
+  if (UDEN.has('live')) { laerred.hidden = true; glLaerred.remove(); } else requestAnimationFrame(tegn);
 })();

@@ -10,6 +10,9 @@ const viser = window.viser = OpenSeadragon({
   homeFillsViewer: true,
   animationTime: 0.6,
   gestureSettingsMouse: { clickToZoom: false },
+  // OpenSeadragons WebGL-tegner tegner via et ekstra lærred, der kopieres hvert billede, og hakkede på telefoner.
+  // Canvas-tegneren er hurtigst her. Afprøvning: ?tegner=webgl.
+  drawer: new URLSearchParams(location.search).get('tegner') || 'canvas',
 });
 document.getElementById('ind').addEventListener('click', () => { viser.viewport.zoomBy(1.6); viser.viewport.applyConstraints(); });
 document.getElementById('ud').addEventListener('click', () => { viser.viewport.zoomBy(1 / 1.6); viser.viewport.applyConstraints(); });
