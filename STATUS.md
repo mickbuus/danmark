@@ -16,6 +16,9 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
   biler", mærkat ved klik, kildelinjen), og de kan slås fra.
 - Køretøjer bag høje huse skjules (`pipeline/skjul.py` laver `skjul.png` ud fra husenes grundrids og højder i
   OSM). Før blev busser tegnet oven på tagene, hvor en gade ligger skjult bag en husrække.
+- **Seværdigheder** (30/11): 16 steder fra OpenStreetMap (kirker, museer, slottet, rådhuset m.m.) med skilt på
+  tag eller tårn; klik viser Wikipedias indledning og et billede med fotograf og licens (`pipeline/steder.py`).
+- Forsiden er et Danmarkskort, hvor tegnede byer lyser op med deres præcise omfang (`pipeline/danmark.py`).
 - Rettet 30/11: AIS-fart 102,3 knob (betyder "ukendt") fik skibe til at sejle hurtigt mod nord.
 
 ## Ikke afprøvet
@@ -96,6 +99,14 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
 5. Klik på bygninger (BBR).
 6. Søgning og delbare links.
 7. Ledige p-pladser og bycykler, hvis der findes åbne data (ikke undersøgt).
+
+Idéer fra 30/11 (ikke besluttet):
+- **Spil:** login, XP og stempelkort ved seværdigheder (GPS tjekkes én gang på telefonen, gemmes ikke), opgaver og
+  samlinger. Andre brugere vises dér, hvor de *kigger* på kortet, ikke dér, hvor de *er* (GDPR og tryghed).
+  Butikker senere (ekstra stempler, tilbud), tydeligt mærket som reklame. Kræver et lille backend med konti.
+- **Telefon:** gør siden til en installérbar webapp (PWA), og tegn kort og køretøjer med WebGL. En egentlig app,
+  når spillet skal bruge GPS i baggrunden eller pushbeskeder.
+- Lys i vinduerne om aftenen, sne på tagene, begivenheder fra byens kalender, "byen før og nu", bylyde.
 
 Andet, der er talt om: simuleret biltrafik på vejnettet (skal mærkes tydeligt som simuleret), flere byer
 under `levendekort.dk/<by>`.

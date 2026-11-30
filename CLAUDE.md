@@ -20,7 +20,8 @@ https://levendekort.dk. Brugeren skriver dansk; kode, kommentarer og sidetekster
   (billedmodel, med kvalitetskontrol og omforsøg) → `mosaik.py` (retter celler på plads, sætter sammen) →
   `fliser.py` (zoomfliser til `web/<by>/`). `kontrol.py` viser celler, der dumper. `ret.py` er fælles.
   `veje.py` (vejnet til de simulerede biler) og `skjul.py` (maske over det, husene dækker) henter fra
-  OpenStreetMap og skal køres igen, hvis kortets udsnit ændres.
+  OpenStreetMap og skal køres igen, hvis kortets udsnit ændres. Det samme gælder `steder.py` (seværdigheder
+  med Wikipedia-tekst). `danmark.py` laver forsidens Danmarkskort og køres, når der kommer en ny by.
 - `web/` – hjemmesiden uden byggetrin. `kort.js` (OpenSeadragon), `live.js` (alt der bevæger sig),
   `trafik.js` (simuleret biltrafik).
 - `live/` – live-tjenesten: køreplan (GTFS), fly (adsb.lol), skibe (aisstream.io), vejr (Open-Meteo).
