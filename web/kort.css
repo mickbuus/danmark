@@ -12,6 +12,13 @@ a { color: inherit; }
 .skilt h1 { margin: 0; font-size: 22px; line-height: 1.15; }
 .skilt #vejr { color: var(--blaek); font-weight: 600; }
 .skilt p { margin: 4px 0 0; font-size: 13px; color: var(--daempet); max-width: 30ch; }
+.skilt .kontakt { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px 3px 6px; border: 1.5px solid var(--blaek);
+  border-radius: 999px; background: none; font: inherit; font-size: 12.5px; color: var(--blaek); cursor: pointer; }
+.skilt .kontakt::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--blaek); }
+.skilt .kontakt[aria-pressed="true"]::before { background: var(--blaek); }
+.skilt .kontakt:hover { background: #fff; }
+.skilt .kontakt:focus-visible { outline: 3px solid #ffd166; outline-offset: 2px; }
+.skilt .kontakt[hidden] { display: none; }
 .zoom { position: fixed; right: 16px; bottom: 44px; display: grid; gap: 6px; }
 .zoom button { width: 44px; height: 44px; border: 0; border-radius: 12px; background: var(--papir); color: var(--blaek);
   font-size: 24px; line-height: 1; cursor: pointer; box-shadow: 0 2px 12px rgb(0 0 0 / .25); }

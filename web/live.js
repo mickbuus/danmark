@@ -7,14 +7,32 @@
   const maerkat = document.getElementById('maerkat');
   const panel = document.getElementById('plan');
   if (!by || !laerred || !window.viser) return;
-  const ctx = laerred.getContext('2d');
-  const BLAEK = '#16323a';
-  const VOGN = {   // længde, bredde, højde i meter; tag-, side- og endefarve
-    bus: { l: 12, b: 2.55, h: 3.1, tag: '#ffe07a', side: '#ffd23f', ende: '#e0b020', tekst: BLAEK },
-    tog: { l: 75, b: 3.0, h: 4.0, tag: '#e8e8e8', side: '#c8102e', ende: '#9c0c24', tekst: BLAEK },
+  let ctx = laerred.getContext('2d');
+  // Køretøjer tegnes på et lag for sig. Bagefter viskes det ud, der står bag et hus (skjul.png, se pipeline/skjul.py),
+  // og laget lægges oven på kortet.
+  const lag = document.createElement('canvas'), lagCtx = lag.getContext('2d');
+  const skjul = new Image(); let skjulKlar = false, skjulPrik = null;
+  skjul.onload = () => {
+    skjulKlar = true;
+    try {   // groft gitter (1/8 af masken) til at afgøre, om et køretøj kan klikkes på
+      const c = document.createElement('canvas'); c.width = Math.ceil(skjul.width / 8); c.height = Math.ceil(skjul.height / 8);
+      const g = c.getContext('2d'); g.drawImage(skjul, 0, 0, c.width, c.height);
+      skjulPrik = { b: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data };
+    } catch (e) {}
   };
+  skjul.src = 'skjul.png';
+  // Står kortpunktet (x, y) bag et hus? (masken har halv opløsning, gitteret 1/16 af kortet)
+  const bagHus = (x, y) => { if (!skjulPrik) return false; const i = Math.floor(y / 16) * skjulPrik.b + Math.floor(x / 16); return x >= 0 && y >= 0 && x < skjulPrik.b * 16 && y < skjulPrik.h * 16 && skjulPrik.d[i * 4 + 3] > 128; };
+  const BLAEK = '#16323a';
+  const VOGN = {   // længde, bredde, højde i meter; tag-, side- og endefarve; mindste længde på skærmen i pixels
+    bus: { l: 12, b: 2.55, h: 3.1, tag: '#ffe07a', side: '#ffd23f', ende: '#e0b020', tekst: BLAEK, mindst: 17 },
+    tog: { l: 24.5, b: 3.0, h: 4.0, tag: '#e8e8e8', side: '#c8102e', ende: '#9c0c24', tekst: BLAEK, mindst: 22 },   // pr. vogn
+    bil: { l: 4.5, b: 1.8, h: 1.45, mindst: 9 },
+  };
+  const TOGVOGNE = 3, TOGAFSTAND = 25.3;                 // vogne pr. tog og meter mellem deres midtpunkter
+  const RUDE = 'rgb(22 50 58 / .88)', SIDERUDE = 'rgb(34 66 78 / .82)', DAEK = '#1c1f22';
   const klokken = new Intl.DateTimeFormat('da-DK', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Copenhagen' });
-  let data = null, forskydning = 0, mPrPx = 0.1, sinE = Math.SQRT1_2, cosE = Math.SQRT1_2;
+  let data = null, kortStr = null, forskydning = 0, mPrPx = 0.1, sinE = Math.SQRT1_2, cosE = Math.SQRT1_2;
   let stoppesteder = [], tegnede = [], valgt = null;
   let valgtTur = null;    // den tur, hvis rute og køreplan vises
   let valgtStop = null;   // det stoppested, hvis afgange vises
@@ -40,6 +58,7 @@
 
   fetch('kort.json', { cache: 'no-cache' }).then(r => r.json()).then(k => {
     mPrPx = k.meterPrPixel; const e = k.elevationDeg * Math.PI / 180; sinE = Math.sin(e); cosE = Math.cos(e);
+    kortStr = [k.bredde, k.hoejde];
     centrum = k.center;
   });
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
@@ -61,7 +80,7 @@
 
   function opdaterStatus() {
     if (!status) return;
-    if (!data) { status.textContent = 'Live-data er ikke tilgængelige lige nu.'; return; }
+    if (!data) { status.textContent = 'Live-data er ikke tilgængelige lige nu.'; opdaterBiler(); return; }
     const nu = nuTid();
     const paaKort = data.koeretoejer.filter(k => sted(k.spor, nu)).length;
     const dele = [];
@@ -70,11 +89,28 @@
     if (data.fly.length) dele.push(`${data.fly.length} fly`);
     if (data.skibe.length) dele.push(`${data.skibe.length} ${data.skibe.length === 1 ? 'skib' : 'skibe'}`);
     status.textContent = dele.join(' · ');
+    opdaterBiler();
     if (vejrlinje) {
       const v = data.vejr, ur = klokken.format(new Date(nuTid() * 1000));
       vejrlinje.textContent = v ? `${ur} · ${v.temp}° · ${v.sne && v.nedboer ? 'sne' : VEJRTEKST(v.kode)} · vind ${v.vind} m/s` : ur;
     }
   }
+
+  // Simulerede biler: tæller og knap til at slå dem til og fra. Valget huskes i browseren.
+  const bilknap = document.getElementById('biler');
+  try { if (window.trafik && localStorage.getItem('levendekort-biler') === 'fra') trafik.paa = false; } catch (e) {}
+  function opdaterBiler() {
+    if (!bilknap || !window.trafik) return;
+    bilknap.hidden = !trafik.klar;
+    const n = trafik.biler.length;
+    bilknap.setAttribute('aria-pressed', String(trafik.paa));
+    bilknap.textContent = trafik.paa ? `${n} simulerede biler` : 'Simulerede biler: slået fra';
+    bilknap.title = trafik.paa ? 'Bilerne er opdigtede og viser ikke rigtig trafik. Tryk for at skjule dem.' : 'Tryk for at vise simuleret biltrafik';
+  }
+  if (bilknap) bilknap.onclick = () => {
+    trafik.paa = !trafik.paa; opdaterBiler();
+    try { localStorage.setItem('levendekort-biler', trafik.paa ? 'til' : 'fra'); } catch (e) {}
+  };
 
   // Nedbør: skrå streger for regn, prikker for sne. Mængden følger den målte nedbør, retningen vinden.
   const draaber = Array.from({ length: 260 }, () => ({ x: Math.random(), y: Math.random(), f: .6 + Math.random() * .8 }));
@@ -105,65 +141,152 @@
     let dx = b[1] - a[1], dy = b[2] - a[2];
     for (let j = i; Math.hypot(dx, dy) < 2 && j < spor.length - 1; j++) { dx = spor[j + 1][1] - spor[j][1]; dy = spor[j + 1][2] - spor[j][2]; }
     for (let j = i - 1; Math.hypot(dx, dy) < 2 && j > 0; j--) { dx = spor[j][1] - spor[j - 1][1]; dy = spor[j][2] - spor[j - 1][2]; }
-    return { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, dx, dy };
+    return { x: a[1] + (b[1] - a[1]) * f, y: a[2] + (b[2] - a[2]) * f, dx, dy, i };
+  }
+
+  // Punkt d meter bag et sted på sporet (d < 0: foran), med retning. Bruges til togets vogne, så de følger sporet
+  // gennem sving. Løber sporet ud, fortsættes ligeud.
+  function langs(spor, s, d) {
+    const meter = (a, b) => Math.hypot((b[1] - a[1]) * mPrPx, (b[2] - a[2]) * mPrPx / sinE);
+    const frem = d < 0, skridt = frem ? 1 : -1;
+    let rest = Math.abs(d), cur = [0, s.x, s.y], j = frem ? s.i : s.i - 1;
+    for (; j >= 0 && j < spor.length; j += skridt) {
+      const q = spor[j], l = meter(cur, q);
+      if (l > 0.01) {
+        // retningen er altid kørselsretningen: fremad langs sporet
+        if (l >= rest) { const f = rest / l; return { x: cur[1] + (q[1] - cur[1]) * f, y: cur[2] + (q[2] - cur[2]) * f, dx: (q[1] - cur[1]) * skridt, dy: (q[2] - cur[2]) * skridt }; }
+        rest -= l;
+      }
+      cur = q;
+    }
+    const l = Math.hypot(s.dx * mPrPx, s.dy * mPrPx / sinE) || 1;   // kortpixels pr. meter i kørselsretningen
+    return { x: cur[1] + skridt * s.dx / l * rest, y: cur[2] + skridt * s.dy / l * rest, dx: s.dx, dy: s.dy };
   }
 
   function tilSkaerm(x, y) { return viser.viewport.imageToViewerElementCoordinates(new OpenSeadragon.Point(x, y)); }
 
-  // En kasse i 3D, set i kortets egen skrå projektion (kameraet står i syd og kigger mod nord).
-  // p: skærmpunkt for kassens midte på jorden; (dx, dy): kørselsretning i kortpixels; mål i meter.
-  function vogn(p, dx, dy, type, skala, tekst) {
-    const v = VOGN[type] || VOGN.bus;
+  // ---------- Køretøjer i 3D, set i kortets egen skrå projektion (kameraet står i syd og kigger mod nord) ----------
+  // ramme(): koordinatsystem for ét køretøj. pt(a, b, h) = a meter frem, b meter til højre, h meter op -> skærmpunkt.
+  // p: skærmpunkt for køretøjets midte på jorden; (dx, dy): kørselsretning i kortpixels.
+  function ramme(p, dx, dy, v, skala) {
     let oe = dx, no = -dy / sinE; const n = Math.hypot(oe, no) || 1; oe /= n; no /= n;   // retning på jorden (øst, nord)
-    let px = skala / mPrPx;                               // skærmpixels pr. meter mod øst
-    const mindst = type === 'tog' ? 60 : 17;              // hold køretøjet synligt, når der er zoomet langt ud
-    if (v.l * px < mindst) px = mindst / v.l;
-    const hjoerne = (a, b, h) => ({ x: p.x + (a * oe + b * no) * px, y: p.y - (a * no - b * oe) * px * sinE - h * px * cosE });
-    const L = v.l / 2, B = v.b / 2;
-    const bund = [hjoerne(L, B, 0), hjoerne(L, -B, 0), hjoerne(-L, -B, 0), hjoerne(-L, B, 0)];   // for-højre, for-venstre, bag-venstre, bag-højre
-    const top = [hjoerne(L, B, v.h), hjoerne(L, -B, v.h), hjoerne(-L, -B, v.h), hjoerne(-L, B, v.h)];
-    const flade = (pkt, farve) => { ctx.beginPath(); pkt.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath(); ctx.fillStyle = farve; ctx.fill(); ctx.stroke(); };
-    ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(1, px * .12); ctx.strokeStyle = BLAEK;
-    // skygge på jorden, forskudt lidt væk fra solen
-    ctx.save(); ctx.strokeStyle = 'transparent'; flade(bund.map(q => ({ x: q.x + px * 1.2, y: q.y - px * .5 })), 'rgb(0 0 0 / .25)'); ctx.restore();
-    // de sider, der vender mod kameraet (mod syd): normalens nord-komposant er negativ
-    const sider = [
-      { i: 0, j: 1, nord: no, ende: true, for: true },       // front
-      { i: 1, j: 2, nord: oe, ende: false },                 // venstre side
-      { i: 2, j: 3, nord: -no, ende: true },                 // bagende
-      { i: 3, j: 0, nord: -oe, ende: false },                // højre side
-    ];
-    for (const s of sider) {
-      if (s.nord >= 0) continue;
-      flade([bund[s.i], bund[s.j], top[s.j], top[s.i]], s.ende ? v.ende : v.side);
-      // rudebånd
-      const mix = (a, b, f) => ({ x: a.x + (b.x - a.x) * f, y: a.y + (b.y - a.y) * f });
-      const ind = s.ende ? .12 : .04;
-      const a0 = mix(bund[s.i], bund[s.j], ind), a1 = mix(bund[s.i], bund[s.j], 1 - ind), b0 = mix(top[s.i], top[s.j], ind), b1 = mix(top[s.i], top[s.j], 1 - ind);
-      ctx.save(); ctx.strokeStyle = 'transparent';
-      flade([mix(a0, b0, .45), mix(a1, b1, .45), mix(a1, b1, .86), mix(a0, b0, .86)], s.for ? 'rgb(22 50 58 / .85)' : 'rgb(22 50 58 / .6)');
-      ctx.restore();
+    let px = skala / mPrPx;                               // skærmpixels pr. meter
+    if (v.l * px < v.mindst) px = v.mindst / v.l;         // hold køretøjet synligt, når der er zoomet langt ud
+    return { oe, no, px, pt: (a, b, h) => ({ x: p.x + (a * oe + b * no) * px, y: p.y - (a * no - b * oe) * px * sinE - h * px * cosE }) };
+  }
+  function flade(pkt, farve, streg = true) {
+    ctx.beginPath(); pkt.forEach((q, i) => i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)); ctx.closePath();
+    ctx.fillStyle = farve; ctx.fill(); if (streg) ctx.stroke();
+  }
+  // Et rektangel på en side: side(u, h) giver punktet u meter hen ad siden og h meter oppe.
+  const felt = (side, u0, u1, h0, h1, farve) => flade([side(u0, h0), side(u1, h0), side(u1, h1), side(u0, h1)], farve, false);
+  function skygge(r, L, B) {   // skygge på jorden, forskudt lidt væk fra solen
+    const o = { x: r.px * 1.1, y: -r.px * .45 };
+    flade([r.pt(L, B, 0), r.pt(L, -B, 0), r.pt(-L, -B, 0), r.pt(-L, B, 0)].map(q => ({ x: q.x + o.x, y: q.y + o.y })), 'rgb(0 0 0 / .25)', false);
+  }
+  // En kasse fra a0 til a1 (frem), halv bredde B, fra højde h0 til h1. Kun de sider, der vender mod kameraet,
+  // tegnes (de har en sydvendt normal). Returnerer de synlige sider, så der kan tegnes ruder, døre og hjul på dem:
+  // for/bag: (b, h); venstre/højre: (a, h).
+  function kasse(r, a0, a1, B, h0, h1, f) {
+    const { pt, oe, no } = r, s = {};
+    if (no < 0) { s.for = (b, h) => pt(a1, b, h); felt(s.for, -B, B, h0, h1, f.ende); }
+    if (no > 0) { s.bag = (b, h) => pt(a0, -b, h); felt(s.bag, -B, B, h0, h1, f.ende); }
+    if (oe < 0) { s.venstre = (a, h) => pt(a, -B, h); felt(s.venstre, a0, a1, h0, h1, f.side); }
+    if (oe > 0) { s.hoejre = (a, h) => pt(a, B, h); felt(s.hoejre, a0, a1, h0, h1, f.side); }
+    const top = [pt(a1, B, h1), pt(a1, -B, h1), pt(a0, -B, h1), pt(a0, B, h1)];
+    // kanter: omrids af hele kassen, så den står skarpt mod kortet
+    flade(top, f.tag);
+    for (const navn of ['for', 'bag']) if (s[navn]) flade([s[navn](-B, h0), s[navn](B, h0), s[navn](B, h1), s[navn](-B, h1)], 'transparent');
+    for (const navn of ['venstre', 'hoejre']) if (s[navn]) flade([s[navn](a0, h0), s[navn](a1, h0), s[navn](a1, h1), s[navn](a0, h1)], 'transparent');
+    return s;
+  }
+  function hjul(side, a, radius) {   // et hjul på en side: en mørk skive, der står lodret
+    const pkt = []; for (let k = 0; k < 12; k++) { const t = k / 12 * 2 * Math.PI; pkt.push(side(a + Math.cos(t) * radius, radius + Math.sin(t) * radius)); }
+    flade(pkt, DAEK, false);
+  }
+  const moerkere = (hex, f) => { const n = parseInt(hex.slice(1), 16); return `rgb(${(n >> 16) * f | 0} ${(n >> 8 & 255) * f | 0} ${(n & 255) * f | 0})`; };
+  function stregstil(r, tyk) { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(.7, r.px * tyk); ctx.strokeStyle = BLAEK; }
+
+  // Bybus: gul, med rudebånd og vinduesstolper, døre i højre side, hjul, frontrude med linjeskilt og klimaanlæg på taget.
+  function bus(p, dx, dy, skala, tekst) {
+    const v = VOGN.bus, r = ramme(p, dx, dy, v, skala), L = v.l / 2, B = v.b / 2, fin = v.l * r.px > 44;
+    skygge(r, L, B); stregstil(r, .1);
+    const s = kasse(r, -L, L, B, 0, v.h, v);
+    for (const side of [s.venstre, s.hoejre]) {
+      if (!side) continue;
+      felt(side, -L + .5, L - .35, 1.2, 2.75, SIDERUDE);
+      if (fin) {
+        ctx.save(); ctx.strokeStyle = v.side; ctx.lineWidth = Math.max(1, r.px * .13); ctx.beginPath();
+        for (let a = -L + 2.1; a < L - .9; a += 1.55) { const q0 = side(a, 1.2), q1 = side(a, 2.75); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); }
+        ctx.stroke(); ctx.restore();
+        hjul(side, L - 2.6, .5); hjul(side, -L + 3.1, .5);
+      }
     }
-    flade(top, v.tag);
-    const midt = { x: (top[0].x + top[2].x) / 2, y: (top[0].y + top[2].y) / 2 };
-    const taghoejde = v.b * px * .8;
+    if (s.hoejre) {   // døre: fordør og midterdør
+      for (const [a0, a1] of [[L - 2.25, L - 1.05], [-.65, .65]]) felt(s.hoejre, a0, a1, .2, 2.75, 'rgb(48 88 100 / .92)');
+    }
+    if (s.for) {
+      felt(s.for, -B + .12, B - .12, 1.0, 2.62, RUDE);
+      felt(s.for, -B + .25, B - .25, 2.7, 3.0, '#141414');
+      const hoej = .3 * r.px * cosE;
+      if (tekst && hoej >= 6) {
+        const m = s.for(0, 2.85); ctx.font = `700 ${Math.min(hoej, 14)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#ffb21a'; ctx.fillText(tekst, m.x, m.y + .5);
+      }
+      if (fin) { felt(s.for, -B + .2, -B + .55, .45, .7, '#fff8d8'); felt(s.for, B - .55, B - .2, .45, .7, '#fff8d8'); }
+    }
+    if (s.bag) { felt(s.bag, -B + .3, B - .3, 1.9, 2.7, RUDE); if (fin) { felt(s.bag, -B + .15, -B + .45, .5, 1.0, '#c22'); felt(s.bag, B - .45, B - .15, .5, 1.0, '#c22'); } }
+    if (fin) kasse(r, -L + .9, -L + 3.6, B * .72, v.h, v.h + .32, { tag: '#f1efe6', side: '#d9d6c8', ende: '#cbc8ba' });
+    const midt = r.pt(1.2, 0, v.h), taghoejde = v.b * r.px * .8;
     if (tekst && taghoejde >= 8) {
       ctx.font = `700 ${Math.min(taghoejde, 16)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       ctx.fillStyle = v.tekst; ctx.fillText(tekst, midt.x, midt.y + .5);
     }
-    return { midt, r: Math.max(v.l * px / 2, 14) };
+    return { midt: r.pt(0, 0, v.h), r: Math.max(v.l * r.px / 2, 14) };
+  }
+
+  // Én togvogn: rød med hvidt tag, rudebånd og bogier. Forreste og bageste vogn har en skrå førerfront.
+  function togvogn(p, dx, dy, skala, forrest, bagerst) {
+    const v = VOGN.tog, r = ramme(p, dx, dy, v, skala), L = v.l / 2, B = v.b / 2, fin = v.l * r.px > 60;
+    skygge(r, L, B); stregstil(r, .1);
+    const s = kasse(r, -L, L, B, 0, v.h, v);
+    for (const side of [s.venstre, s.hoejre]) {
+      if (!side) continue;
+      felt(side, -L + 1.2, L - 1.2, 1.9, 3.1, SIDERUDE);
+      if (fin) {
+        ctx.save(); ctx.strokeStyle = v.side; ctx.lineWidth = Math.max(1, r.px * .16); ctx.beginPath();
+        for (let a = -L + 3; a < L - 2; a += 2.4) { const q0 = side(a, 1.9), q1 = side(a, 3.1); ctx.moveTo(q0.x, q0.y); ctx.lineTo(q1.x, q1.y); }
+        ctx.stroke(); ctx.restore();
+        for (const a of [-L + 2.5, -L + 4.8, L - 4.8, L - 2.5]) hjul(side, a, .45);
+        felt(side, -L + .4, -L + 1.1, .4, 3.2, 'rgb(48 88 100 / .9)'); felt(side, L - 1.1, L - .4, .4, 3.2, 'rgb(48 88 100 / .9)');
+      }
+    }
+    if (s.for) felt(s.for, -B + .2, B - .2, forrest ? 2.0 : 1.2, forrest ? 3.4 : 3.2, forrest ? RUDE : 'rgb(60 60 60 / .9)');
+    if (s.bag) felt(s.bag, -B + .2, B - .2, bagerst ? 2.0 : 1.2, bagerst ? 3.4 : 3.2, bagerst ? RUDE : 'rgb(60 60 60 / .9)');
+    return { midt: r.pt(0, 0, v.h), r: Math.max(v.l * r.px / 2, 14) };
+  }
+
+  // Personbil: karrosseri og en kabine med ruder rundt om. Når den er lille på skærmen, blot en kasse.
+  function bil(p, dx, dy, skala, farve) {
+    const v = VOGN.bil, r = ramme(p, dx, dy, v, skala), L = v.l / 2, B = v.b / 2;
+    skygge(r, L, B); stregstil(r, .05);
+    const krop = { tag: farve, side: moerkere(farve, .84), ende: moerkere(farve, .74) };
+    if (v.l * r.px < 16) { kasse(r, -L, L, B, 0, v.h * .8, krop); return r; }
+    const s = kasse(r, -L, L, B, .12, .78, krop);
+    if (v.l * r.px > 26) for (const side of [s.venstre, s.hoejre]) if (side) { hjul(side, L - .8, .32); hjul(side, -L + .85, .32); }
+    if (s.for) { felt(s.for, -B + .1, -B + .35, .5, .65, '#fffbe6'); felt(s.for, B - .35, B - .1, .5, .65, '#fffbe6'); }
+    if (s.bag) { felt(s.bag, -B + .1, -B + .35, .5, .65, '#d0242a'); felt(s.bag, B - .35, B - .1, .5, .65, '#d0242a'); }
+    kasse(r, -L * .62, L * .28, B * .86, .78, v.h, { tag: farve, side: SIDERUDE, ende: RUDE });
+    return r;
   }
 
   // Lyskegle foran køretøjet, når det er mørkt.
-  function lygter(p, dx, dy, type, skala, styrke) {
-    const v = VOGN[type] || VOGN.bus;
-    let oe = dx, no = -dy / sinE; const n = Math.hypot(oe, no) || 1; oe /= n; no /= n;
-    let px = skala / mPrPx; const mindst = type === 'tog' ? 60 : 17; if (v.l * px < mindst) px = mindst / v.l;
-    const pkt = (a, b) => ({ x: p.x + (a * oe + b * no) * px, y: p.y - (a * no - b * oe) * px * sinE });
-    const a = pkt(v.l / 2, 0), l = pkt(v.l / 2 + 22, 7), r = pkt(v.l / 2 + 22, -7);
-    const g = ctx.createLinearGradient(a.x, a.y, (l.x + r.x) / 2, (l.y + r.y) / 2);
+  function lygter(p, dx, dy, v, skala, styrke, laengde, spred) {
+    const r = ramme(p, dx, dy, v, skala), L = v.l / 2;
+    const a = r.pt(L, 0, 0), l = r.pt(L + laengde, spred, 0), h = r.pt(L + laengde, -spred, 0);
+    const g = ctx.createLinearGradient(a.x, a.y, (l.x + h.x) / 2, (l.y + h.y) / 2);
     g.addColorStop(0, `rgb(255 244 190 / ${.55 * styrke})`); g.addColorStop(1, 'rgb(255 244 190 / 0)');
-    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(l.x, l.y); ctx.lineTo(r.x, r.y); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
+    ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(l.x, l.y); ctx.lineTo(h.x, h.y); ctx.closePath(); ctx.fillStyle = g; ctx.fill();
   }
 
   function skrog(p, v, laengde, bredde) {
@@ -230,32 +353,74 @@
       }
       if (valgtTur) tegnRute(valgtTur, nu);
 
-      if (data) {
-        // Køretøjer tegnes bagfra og frem, så de forreste dækker de bageste.
-        const vogne = [];
-        for (const k of data.koeretoejer) { const s = sted(k.spor, nu); if (s) vogne.push({ k, s, p: tilSkaerm(s.x, s.y) }); }
-        vogne.sort((a, b) => a.p.y - b.p.y);
-        for (const { k, s, p } of vogne) {
-          if (foelg && valgtTur && valgtTur.id === k.id) foelgTil = s;
-          if (!synlig(p)) continue;
-          const tog = k.type === 'tog';
-          if (valgtTur && valgtTur.id === k.id) { ctx.beginPath(); ctx.ellipse(p.x, p.y, 26, 26 * sinE, 0, 0, 7); ctx.fillStyle = 'rgb(255 255 255 / .6)'; ctx.fill(); ctx.strokeStyle = BLAEK; ctx.lineWidth = 2; ctx.stroke(); }
-          if (nat > .35) lygter(p, s.dx, s.dy, tog ? 'tog' : 'bus', skala, nat);
-          const o = vogn(p, s.dx, s.dy, tog ? 'tog' : 'bus', skala, tog ? '' : k.linje);
-          tegnede.push({ p: o.midt, r: o.r, tur: k.id, prioritet: 0 });
+      // Køretøjer (busser, togvogne og simulerede biler) tegnes bagfra og frem, så de forreste dækker de bageste.
+      const ting = [];
+      const ring = p => { ctx.beginPath(); ctx.ellipse(p.x, p.y, 26, 26 * sinE, 0, 0, 7); ctx.fillStyle = 'rgb(255 255 255 / .6)'; ctx.fill(); ctx.strokeStyle = BLAEK; ctx.lineWidth = 2; ctx.stroke(); };
+      if (data) for (const k of data.koeretoejer) {
+        const s = sted(k.spor, nu); if (!s) continue;
+        const p = tilSkaerm(s.x, s.y), valgtNu = valgtTur && valgtTur.id === k.id;
+        if (foelg && valgtNu) foelgTil = s;
+        if (valgtNu && synlig(p)) ting.push({ y: -Infinity, tegn: () => ring(p) });
+        if (k.type === 'tog') {
+          // Vognene følger sporet: forreste vogn foran midtpunktet, bageste bagved.
+          for (let n = 0; n < TOGVOGNE; n++) {
+            const d = (n - (TOGVOGNE - 1) / 2) * TOGAFSTAND, q = d ? langs(k.spor, s, d) : s, qp = tilSkaerm(q.x, q.y);
+            if (!synlig(qp)) continue;
+            ting.push({ y: qp.y, tegn: () => {
+              if (n === 0 && nat > .35) lygter(qp, q.dx, q.dy, VOGN.tog, skala, nat, 30, 6);
+              const o = togvogn(qp, q.dx, q.dy, skala, n === 0, n === TOGVOGNE - 1);
+              if (!bagHus(q.x, q.y)) tegnede.push({ p: o.midt, r: o.r, tur: k.id, prioritet: 0 });
+            } });
+          }
+        } else if (synlig(p)) {
+          ting.push({ y: p.y, tegn: () => {
+            if (nat > .35) lygter(p, s.dx, s.dy, VOGN.bus, skala, nat, 22, 7);
+            const o = bus(p, s.dx, s.dy, skala, k.linje);
+            if (!bagHus(s.x, s.y)) tegnede.push({ p: o.midt, r: o.r, tur: k.id, prioritet: 0 });
+          } });
         }
+      }
+      if (window.trafik && trafik.klar) {
+        trafik.opdater(nu);
+        for (const c of trafik.biler) {
+          const s = trafik.sted(c), p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
+          ting.push({ y: p.y, tegn: () => {
+            if (nat > .35) lygter(p, s.dx, s.dy, VOGN.bil, skala, nat * .8, 11, 2.6);
+            const r = bil(p, s.dx, s.dy, skala, c.farve);
+            if (!bagHus(s.x, s.y)) tegnede.push({ p, r: Math.max(VOGN.bil.l * r.px / 2, 9), noegle: 'bil:' + c.id, tekst: 'Simuleret bil', note: 'Opdigtet trafik, ikke en rigtig bil', prioritet: 2 });
+          } });
+        }
+      }
+      ting.sort((a, b) => a.y - b.y);
+      // Busser, tog og biler hører til på jorden: de tegnes på laget, alt uden for kortets kant skæres væk, og det,
+      // der står bag et hus, viskes ud.
+      const hoved = ctx;
+      if (lag.width !== laerred.width || lag.height !== laerred.height) { lag.width = laerred.width; lag.height = laerred.height; }
+      ctx = lagCtx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
+      ctx.save();
+      const ho = kortStr && tilSkaerm(0, 0), vn = kortStr && tilSkaerm(kortStr[0], kortStr[1]);
+      if (kortStr) { ctx.beginPath(); ctx.rect(ho.x, ho.y, vn.x - ho.x, vn.y - ho.y); ctx.clip(); }
+      for (const t of ting) t.tegn();
+      ctx.restore();
+      if (skjulKlar && kortStr) {
+        ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(skjul, ho.x, ho.y, vn.x - ho.x, vn.y - ho.y); ctx.globalCompositeOperation = 'source-over';
+      }
+      ctx = hoved;
+      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lag, 0, 0); ctx.restore();
+
+      if (data) {
         for (const s of data.skibe) {
           const dt = Math.min(nu - s.t, 120), p = tilSkaerm(s.x + s.vx * dt, s.y + s.vy * dt);
           const laengde = Math.max(meter(s.laengde || 20), 16);
           skrog(p, (s.retning - 90) * Math.PI / 180, laengde, Math.max(laengde * .28, 6));
-          tegnede.push({ p, r: Math.max(laengde / 2, 12), tekst: s.navn || 'Skib', note: `${s.fart} knob`, prioritet: 0 });
+          tegnede.push({ p, r: Math.max(laengde / 2, 12), noegle: 'skib:' + s.id, tekst: s.navn || 'Skib', note: `${s.fart} knob`, prioritet: 0 });
         }
         for (const f of data.fly) {
           const dt = Math.min(nu - f.t, 30), x = f.x + f.vx * dt, y = f.y + f.vy * dt;
           const v = Math.atan2(f.vy, f.vx), str = Math.max(meter(38), 22);
           flyver(tilSkaerm(x, y), v, str, .22, '#000');                 // skygge på jorden
           const p = tilSkaerm(x, y - f.op); flyver(p, v, str, 1, '#fff');
-          tegnede.push({ p, r: str / 2, tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
+          tegnede.push({ p, r: str / 2, noegle: 'fly:' + (f.id || f.navn), tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
         }
       }
     }
@@ -265,7 +430,7 @@
       else if (valgtTur && data) saetFoelg(false);     // bussen har forladt kortet
     }
     if (valgt && maerkat) {
-      const ny = tegnede.find(t => t.tekst === valgt.tekst);
+      const ny = tegnede.find(t => t.noegle === valgt.noegle);
       if (ny) { maerkat.style.left = `${ny.p.x}px`; maerkat.style.top = `${ny.p.y - ny.r - 8}px`; } else skjulMaerkat();
     }
     requestAnimationFrame(tegn);

@@ -20,14 +20,16 @@
   <h1>Aalborg</h1>
   <p id="vejr"></p>
   <p id="status" aria-live="polite">Henter live-data …</p>
+  <button id="biler" class="kontakt" type="button" aria-pressed="true" hidden>Simulerede biler</button>
 </header>
 <div class="zoom">
   <button id="ind" type="button" aria-label="Zoom ind">+</button>
   <button id="ud" type="button" aria-label="Zoom ud">−</button>
 </div>
-<footer class="kilde">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Fly: adsb.lol · Vejr: Open-Meteo</footer>
+<footer class="kilde">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Biler: simuleret på vejnet fra © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> · Fly: adsb.lol · Vejr: Open-Meteo</footer>
 <script src="../lib/openseadragon.min.js"></script>
 <script src="../kort.js"></script>
+<script src="../trafik.js"></script>
 <script src="../live.js"></script>
 </body>
 </html>
