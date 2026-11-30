@@ -41,8 +41,18 @@ Billeder: `out/lokal/sammenlign_*.jpg` (foto | forsigtig | fri).
 3. **Stil: nej, ikke endnu.** Begge ligner et udvasket, gråblåt foto med udtværede flader, langt fra `stil.png`.
    **Tid:** 226 s (forsigtig) og 326 s (fri) pr. celle; 600 celler ≈ 38 timer.
 
-Næste forsøg, hvis vi går videre: hold kanterne med ControlNet som nu, men styr stilen efter `stil.png` med en
-IP-Adapter (eller en lille LoRA trænet på de 80 færdige celler), og lad "forsigtig" være udgangspunkt.
+**Stilforsøg 30/11** (IP-Adapter, `lokal/tegn_lokalt.py`):
+- InstantStyle (stilbilledet kun i stilblokken) og 50-70 % ommaling: næsten ingen effekt.
+- Stilbilledet i alle lag og 85-90 % ommaling: varme farver, ingen dis, husene står stadig præcist. Med
+  `stil.png` (en park) låner modellen grønne tage og anlæg. Med en tegnet bycelle som reference (3_4, hentet
+  fra `data-aalborg`) er det bedst indtil nu, men stadig en blank 3D-gengivelse frem for den malede stil:
+  digtede grønne tagterrasser, fotoets biler bliver stående, en mørk klods i parken ved slottet.
+- 7-8 min. pr. celle (ca. 75 timer for 600 celler).
+- Billeder: `out/lokal/sammenlign_ref34_*.jpg` (foto | 85 %/0,6 | 90 %/0,8 | reference).
+
+Næste skridt, billigst først: ret prompten (ingen grønne tage, ingen biler) og filtrér svage kanter fra skygger
+og løv; derefter evt. en LoRA trænet på de 80 færdige celler (svært på 8 GB), eller lokal tegning efterfulgt
+af en pudsning med OpenAI-modellen.
 
 ## Kendte fejl i kortet
 
