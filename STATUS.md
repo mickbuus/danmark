@@ -21,6 +21,10 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 - **Søgning, delbare links og stempelkort** (30/11, `web/udforsk.js`): søg seværdigheder, stoppesteder og gader;
   adressen følger visningen (`#x=..&y=..&z=..` eller `#sted=budolfi-kirke`) og kan deles. Stempel, når man står
   inden for 60 m af en seværdighed (GPS én gang, gemmes kun i browseren). Første skridt mod spillet.
+- **Lys i vinduerne og sne på tagene** (30/11): 5.049 vinduer fundet i tegningen (`pipeline/vinduer.py`, strengt sat,
+  hellere færre end lys i tagsten); en andel tændes efter tid på døgnet, når det er mørkt. Sne på tagene, når
+  Open-Meteo melder snedybde (ny `snedybde` i live-data) eller det sner i frostvejr; tagene er fundet i tegningen
+  efter farve inden for en grov tagmaske (`pipeline/sne.py`, bruger `tage.png` fra `skjul.py`). `?sne` viser sne.
 - **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
   tegnes med WebGL (`web/gl.js`); kortet med OpenSeadragons canvas-tegner, fordi dens WebGL-tegner hakkede på
   telefoner (60 mod 6-8 fps målt af brugeren). Afprøvning: `?fps`, `?uden=biler,koeretoejer,skilte,lys,regn,live`.
@@ -102,7 +106,8 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
 3. ~~Tid på døgnet og vejr~~ (færdig)
 4. Større kort: Nørresundby med broerne (ca. 250 celler) og lufthavnen (ca. 350 celler). Venter på
    brugerens valg og på udfaldet af den lokale prøve.
-5. Klik på bygninger (BBR).
+5. ~~Klik på bygninger (BBR)~~ (fravalgt 30/11: tørt indhold, rammer skævt på det skrå kort; evt. senere en let
+   udgave med navngivne bygninger fra OpenStreetMap)
 6. ~~Søgning og delbare links~~ (færdig)
 7. Ledige p-pladser og bycykler, hvis der findes åbne data (ikke undersøgt).
 

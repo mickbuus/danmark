@@ -86,6 +86,83 @@ window.levende = window.levende || {};
   });
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
   hentStop(); setInterval(hentStop, 30 * 60 * 1000);
+  // Vinduer fundet i tegningen (pipeline/vinduer.py): om aftenen tændes en del af dem. Hvert vindue får sin egen
+  // tærskel, så lysene tænder og slukker et for et, efterhånden som aftenen går.
+  let vinduer = null;
+  fetch('vinduer.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => {
+    if (!v) return;
+    vinduer = { d: v, taerskel: Float32Array.from({ length: v.length / 4 }, (_, i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1) };
+  }).catch(() => {});
+  const timeKl = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
+  function andelTaendt(tid) {   // andel af vinduerne med lys, time for time (lokal tid)
+    const [h, m] = timeKl.format(new Date(tid * 1000)).split(':').map(Number), t = h + m / 60;
+    const kurve = [[0, .12], [2, .06], [5, .05], [6.5, .22], [8.5, .15], [15, .25], [17, .42], [21, .45], [23, .25], [24, .12]];
+    for (let i = 1; i < kurve.length; i++) if (t <= kurve[i][0]) { const [a, fa] = kurve[i - 1], [b, fb] = kurve[i]; return fa + (fb - fa) * (t - a) / (b - a); }
+    return .12;
+  }
+  function tegnVinduer(skala, nat, nu, w, h) {
+    if (!vinduer || nat < .3) return;
+    const andel = andelTaendt(nu), styrke = Math.min((nat - .3) / .4, 1), d = vinduer.d, k = Math.max(skala, .35);
+    const ho = tilSkaerm(0, 0), sk = skala;
+    ctx.save();
+    for (const [farve, glans] of [['rgb(255 196 92 / ' + (.28 * styrke) + ')', 1.9], ['rgb(255 226 150 / ' + (.95 * styrke) + ')', 1]]) {
+      ctx.fillStyle = farve; ctx.beginPath();
+      for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+        if (vinduer.taerskel[j] > andel) continue;
+        const x = ho.x + d[i] * sk, y = ho.y + d[i + 1] * sk;
+        if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue;
+        const bw = Math.max(d[i + 2] * k * glans, 1.4), bh = Math.max(d[i + 3] * k * glans, 1.4);
+        ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
+      }
+      ctx.fill();
+    }
+    // et par vinduer med blåt fjernsynslys
+    ctx.fillStyle = `rgb(170 200 255 / ${.85 * styrke})`; ctx.beginPath();
+    for (let i = 0, j = 0; i < d.length; i += 4, j++) {
+      if (j % 9 || vinduer.taerskel[j] > andel * .5) continue;
+      const x = ho.x + d[i] * sk, y = ho.y + d[i + 1] * sk;
+      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue;
+      const bw = Math.max(d[i + 2] * k, 1.4), bh = Math.max(d[i + 3] * k, 1.4); ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
+    }
+    ctx.fill(); ctx.restore();
+  }
+
+  // Sne på tagene (pipeline/sne.py finder tagene i tegningen), når der ligger sne, eller det sner og fryser. ?sne viser den altid.
+  let sneLag = null, sneNat = null;   // hvid om dagen, blågrå om aftenen (sne lyser ikke selv)
+  const sneBillede = new Image();
+  sneBillede.onload = () => {
+    try {
+      const f = Math.min(1, 4096 / Math.max(sneBillede.width, sneBillede.height)), c = document.createElement('canvas');
+      c.width = Math.round(sneBillede.width * f); c.height = Math.round(sneBillede.height * f);
+      const g = c.getContext('2d'); g.drawImage(sneBillede, 0, 0, c.width, c.height);
+      sneLag = c;
+      const n = document.createElement('canvas'); n.width = c.width; n.height = c.height;
+      const gn = n.getContext('2d'); gn.drawImage(c, 0, 0); gn.globalCompositeOperation = 'source-in'; gn.fillStyle = '#8f9bc0'; gn.fillRect(0, 0, n.width, n.height);
+      sneNat = n;
+    } catch (e) {}
+  };
+  sneBillede.src = 'sne.png';
+  const sneMaengde = () => {
+    if (new URLSearchParams(location.search).has('sne')) return 1;
+    const v = data && data.vejr; if (!v) return 0;
+    const dybde = v.snedybde || 0;
+    return Math.min(1, Math.max(dybde >= .5 ? .55 + dybde / 10 : 0, v.sne && v.temp <= 1 ? .5 : 0));
+  };
+  function tegnSne(w, h, nat) {
+    const m = sneMaengde(); if (!m || !sneLag || !kortStr) return;
+    const ho = tilSkaerm(0, 0), vn = tilSkaerm(kortStr[0], kortStr[1]);
+    const sx = sneLag.width / (vn.x - ho.x), sy = sneLag.height / (vn.y - ho.y);
+    const x0 = Math.max(0, -ho.x), y0 = Math.max(0, -ho.y), x1 = Math.min(vn.x - ho.x, w - ho.x), y1 = Math.min(vn.y - ho.y, h - ho.y);
+    if (x1 <= x0 || y1 <= y0) return;
+    ctx.save();
+    for (const [lag, andel] of [[sneLag, 1 - nat], [sneNat, nat]]) {
+      if (andel < .02 || !lag) continue;
+      ctx.globalAlpha = .85 * m * andel;
+      ctx.drawImage(lag, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, ho.x + x0, ho.y + y0, x1 - x0, y1 - y0);
+    }
+    ctx.restore();
+  }
+
   // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
   let steder = [], valgtSted = null, markering = null;
   const stederKlar = fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; return steder; }).catch(() => []);
@@ -420,6 +497,8 @@ window.levende = window.levende || {};
       const meter = m => m / mPrPx * skala;
       const synlig = p => p.x > -80 && p.y > -80 && p.x < w + 80 && p.y < h + 80;
 
+      if (!UDEN.has('sne')) tegnSne(w, h, nat);
+      if (!UDEN.has('vinduer')) tegnVinduer(skala, nat, nu, w, h);
       // Stoppesteder: små skilte, når der er zoomet nok ind til at skelne dem.
       if (skala >= 0.1) {
         for (const s of stoppesteder) {

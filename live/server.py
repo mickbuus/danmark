@@ -35,7 +35,7 @@ plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
 skibe = {}                     # mmsi -> dict
 sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
-vejr = {}                      # by -> {temp, nedboer, sne, skyer, vind, vindretning, kode, t}
+vejr = {}                      # by -> {temp, nedboer, sne, snedybde, skyer, vind, vindretning, kode, t}
 
 
 # ---------- Køreplan ----------
@@ -168,7 +168,7 @@ async def fly_loekke(app):
 # ---------- Vejr ----------
 async def vejr_loekke(app):
     """Aktuelt vejr fra Open-Meteo (gratis, uden nøgle; bygger bl.a. på DMI's model). Hentes hvert 10. minut."""
-    felter = 'temperature_2m,precipitation,rain,snowfall,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code'
+    felter = 'temperature_2m,precipitation,rain,snowfall,snow_depth,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code'
     test = os.environ.get('LIVE_VEJR_TEST')        # kun til test: fast vejr som JSON
     while True:
         for by, k in kort.items():
@@ -182,6 +182,7 @@ async def vejr_loekke(app):
                 c = d['current']
                 vejr[by] = {'temp': round(c['temperature_2m']), 'nedboer': round(c.get('precipitation') or 0, 2),   # mm på 15 minutter
                             'sne': (c.get('snowfall') or 0) > 0, 'skyer': round(c.get('cloud_cover') or 0),
+                            'snedybde': round((c.get('snow_depth') or 0) * 100, 1),                 # cm sne på jorden
                             'vind': round(c.get('wind_speed_10m') or 0), 'vindretning': round(c.get('wind_direction_10m') or 0),
                             'kode': c.get('weather_code'), 't': time.time()}
             except Exception as fejl:

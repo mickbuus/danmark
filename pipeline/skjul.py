@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maske over det, husene dækker på kortet: web/<by>/skjul.png.
+"""Maske over det, husene dækker på kortet: web/<by>/skjul.png, og over tagene alene: web/<by>/tage.png.
 
 Kortet er set skråt fra syd, så et hus skjuler jorden lige nord for sig (ved 45° lige så langt, som huset er højt).
 Gader mellem høje husrækker kan derfor slet ikke ses på kortet. Busser, tog og biler skal heller ikke ses dér:
@@ -63,11 +63,14 @@ def tal(v):
 
 
 def hoejde(t):
-    if t.get('building') in SPRING or t.get('layer', '0').startswith('-') or t.get('location') == 'underground': return 0
+    """(tagfod, top) i meter. Tagfoden er hvor facaden slutter og taget begynder."""
+    if t.get('building') in SPRING or t.get('layer', '0').startswith('-') or t.get('location') == 'underground': return 0, 0
+    fladt = t.get('roof:shape') == 'flat'
     h = tal(t.get('height'))
-    if h: return h
+    if h: return (h - .5, h) if fladt else (h * .75, h)
     et = tal(t.get('building:levels')) or ETAGER.get(t.get('building'), 3)
-    return et * 3.1 + (tal(t.get('roof:levels')) or 1) * 2.5      # tagetagen og en saddeltag-top
+    fod = et * 3.1
+    return fod, fod + (.5 if fladt else (tal(t.get('roof:levels')) or 1) * 2.5)      # tagetagen og en saddeltag-top
 
 
 def ringe(e):
@@ -78,9 +81,11 @@ def ringe(e):
 W, H = math.ceil(k['bredde'] * SKALA), math.ceil(k['hoejde'] * SKALA)
 maske = Image.new('L', (W, H), 0)
 tegn = ImageDraw.Draw(maske)
+tag = Image.new('L', (W, H), 0)            # kun tagene: fra tagfoden til toppen (til sne, og så vinduer kun søges på facader)
+tegnTag = ImageDraw.Draw(tag)
 antal = 0
 for e in hent()['elements']:
-    h = hoejde(e.get('tags', {}))
+    fod, h = hoejde(e.get('tags', {}))
     if h <= NEDERST: continue
     for ring in ringe(e):
         pkt = [px(g['lon'], g['lat']) for g in ring]
@@ -92,8 +97,13 @@ for e in hent()['elements']:
         tegn.polygon(flyt(lav), fill=255); tegn.polygon(flyt(hoej), fill=255)
         a, b = flyt(lav), flyt(hoej)
         for i in range(len(pkt) - 1): tegn.polygon([a[i], a[i + 1], b[i + 1], b[i]], fill=255)
+        c = flyt(max(fod, NEDERST) * loeft)
+        tegnTag.polygon(b, fill=255)
+        for i in range(len(pkt) - 1): tegnTag.polygon([c[i], c[i + 1], b[i + 1], b[i]], fill=255)
         antal += 1
 
 ud = Image.new('LA', (W, H), 0); ud.putalpha(maske)
 ud.save(mappe / 'skjul.png', optimize=True)
+ud = Image.new('LA', (W, H), 0); ud.putalpha(tag)
+ud.save(mappe / 'tage.png', optimize=True)
 print(f'{antal} huse -> {mappe / "skjul.png"} ({W} x {H}, {(mappe / "skjul.png").stat().st_size // 1024} kB)')
