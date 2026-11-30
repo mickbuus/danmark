@@ -19,7 +19,10 @@ https://levendekort.dk. Brugeren skriver dansk; kode, kommentarer og sidetekster
 - `pipeline/` – laver byens kort: `raa.py` (rå celler fra skråfotos) → `vand.py` (vandmaske) → `tegn.py`
   (billedmodel, med kvalitetskontrol og omforsøg) → `mosaik.py` (retter celler på plads, sætter sammen) →
   `fliser.py` (zoomfliser til `web/<by>/`). `kontrol.py` viser celler, der dumper. `ret.py` er fælles.
-- `web/` – hjemmesiden uden byggetrin. `kort.js` (OpenSeadragon), `live.js` (alt der bevæger sig).
+  `veje.py` (vejnet til de simulerede biler) og `skjul.py` (maske over det, husene dækker) henter fra
+  OpenStreetMap og skal køres igen, hvis kortets udsnit ændres.
+- `web/` – hjemmesiden uden byggetrin. `kort.js` (OpenSeadragon), `live.js` (alt der bevæger sig),
+  `trafik.js` (simuleret biltrafik).
 - `live/` – live-tjenesten: køreplan (GTFS), fly (adsb.lol), skibe (aisstream.io), vejr (Open-Meteo).
 - `lokal/` – prøve: tegn celler med SDXL + ControlNet på serverens grafikkort. Aldrig kørt endnu.
 - `out/` er ikke i git. De tegnede celler ligger på grenen `data-aalborg` (se dens README for at hente dem).
@@ -40,6 +43,7 @@ https://levendekort.dk. Brugeren skriver dansk; kode, kommentarer og sidetekster
 - Billedmodellen skubber indholdet 10–100 px og digter smådetaljer. Derfor retter `mosaik.py` hver celle på
   plads efter sit rå foto, og `tegn.py` dumper celler, der afviger for meget. Vandet tegnes aldrig af
   modellen; det lægges på efter fotoets vandkant.
+- Bilerne er simulerede og skal altid være mærket som det på siden. Der findes ingen åbne data om rigtige biler.
 - Busser og tog vises efter køreplanen, ikke efter faktisk position. Det skal stå på siden, til der er
   rigtige positioner (Rejseplanens retningslinjer: data må ikke kunne misforstås; API'et kun ikke-kommercielt).
 - Zoomfliser ligger under en adresse med kortets fingeraftryk, så browsere ikke blander gamle og nye kort.

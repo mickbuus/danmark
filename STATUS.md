@@ -5,36 +5,44 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 ## I drift
 
 - Aalborg midtby tegnet i 0,1 m pr. pixel (80 celler, 8.832 × 7.040 px efter beskæring).
-- Busser og tog som 3D-kasser efter køreplanen, klik på bus (rute, køreplan, "Følg"), klik på stoppested
-  (kommende afgange), fly, skibe, nat med lygter, vejr.
-- Seneste version, der er bekræftet lagt op af brugeren, er fra før rettelserne efter gennemgangen. Kør
-  `bash drift/opdater.sh` og tjek siden.
+- Busser og tog efter køreplanen, klik på bus (rute, køreplan, "Følg"), klik på stoppested (kommende afgange),
+  fly, skibe, nat med lygter, vejr.
+- Busser har ruder med stolper, døre i højre side, hjul, frontrude med linjeskilt og klimaanlæg på taget. Tog
+  er tre vogne, der følger sporet gennem sving (30/11).
+- **Simuleret biltrafik** (30/11): opdigtede biler på det rigtige vejnet fra OpenStreetMap (`web/trafik.js`,
+  vejnet fra `pipeline/veje.py`). Antallet følger tid på døgnet: ca. 420-500 i myldretiden på hverdage, ca. 90
+  sent om aftenen. Bilerne holder i højre side, overholder ensretning, holder afstand, sænker farten i sving,
+  viger for større veje og venter i kryds. Siden siger tydeligt, at de er simulerede (knappen "N simulerede
+  biler", mærkat ved klik, kildelinjen), og de kan slås fra.
+- Køretøjer bag høje huse skjules (`pipeline/skjul.py` laver `skjul.png` ud fra husenes grundrids og højder i
+  OSM). Før blev busser tegnet oven på tagene, hvor en gade ligger skjult bag en husrække.
+- Rettet 30/11: AIS-fart 102,3 knob (betyder "ukendt") fik skibe til at sejle hurtigt mod nord.
 
 ## Ikke afprøvet
+
+- Den simulerede trafik er kun afprøvet i Chromium på en pc. Ydelsen på ældre telefoner er ikke målt (500 biler
+  i myldretiden). Vejnettet passer med gaderne, men ligger enkelte steder et par meter ved siden af (fx
+  Boulevarden). Husenes højde er gættet ud fra bygningstypen for ca. 60 % af husene.
 
 - **Efter genstarten 29/11 svarede levendekort.dk ikke udefra.** Tjek først `docker ps` og siden i en browser.
 - Vejrdata fra Open-Meteo er kun testet med prøvedata. Se `docker logs levendekort-live | grep vejr`.
 - Skibslaget: nøglen er læst, men der er aldrig set et skib på kortet. Se `docker logs levendekort-live | grep skibe`.
 - Tegning af fly er aldrig set i brug (ingen fly over midtbyen under test).
 
-## I gang: prøve med lokal billedmodel
+## Prøve med lokal billedmodel (kørt 30/11)
 
-`lokal/` tegner fire celler ved Aalborghus Slot med SDXL + ControlNet (canny) i to indstillinger. Imaget
-`levendekort-lokal` er bygget på serveren, men aldrig kørt:
+`lokal/` tegnede de fire celler ved Aalborghus Slot med SDXL + ControlNet (canny) i to indstillinger på GTX 1070.
+Den fulde ControlNet gav "CUDA out of memory"; den lille (`controlnet-canny-sdxl-1.0-small`) virker med 5,9 GB.
+Billeder: `out/lokal/sammenlign_*.jpg` (foto | forsigtig | fri).
 
-```bash
-mkdir -p /opt/levendekort/out/lokal
-docker run --rm --gpus all -v levendekort-modeller:/modeller -v /opt/levendekort/out/lokal:/ud levendekort-lokal
-```
+1. **Placering: ja.** Huse og gader står præcist som på fotoet, uden forskydning.
+2. **Opdigtede detaljer:** "forsigtig" finder ikke på noget; "fri" digter (garage, gårdhave, grønne skær).
+   Men "forsigtig" beholder også fotoets egne biler og parkeringspladser.
+3. **Stil: nej, ikke endnu.** Begge ligner et udvasket, gråblåt foto med udtværede flader, langt fra `stil.png`.
+   **Tid:** 226 s (forsigtig) og 326 s (fri) pr. celle; 600 celler ≈ 38 timer.
 
-Første kørsel henter ca. 10 GB modeller. Scriptet er skrevet uden adgang til et grafikkort, så regn med fejl:
-modelnavne, hukommelse (8 GB) og versioner er det mest sandsynlige. Det, prøven skal vise:
-
-1. Bliver huse og gader stående præcist i forhold til fotoet?
-2. Forsvinder de opdigtede smådetaljer (træer, hække, skure)?
-3. Hvor lang tid tager en celle, og er stilen god nok? Sammenlign med `byer/aalborg/stil.png`.
-
-Er svaret ja, bør Nørresundby og lufthavnen tegnes lokalt i stedet for med OpenAI.
+Næste forsøg, hvis vi går videre: hold kanterne med ControlNet som nu, men styr stilen efter `stil.png` med en
+IP-Adapter (eller en lille LoRA trænet på de 80 færdige celler), og lad "forsigtig" være udgangspunkt.
 
 ## Kendte fejl i kortet
 
