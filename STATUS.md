@@ -50,9 +50,27 @@ Billeder: `out/lokal/sammenlign_*.jpg` (foto | forsigtig | fri).
 - 7-8 min. pr. celle (ca. 75 timer for 600 celler).
 - Billeder: `out/lokal/sammenlign_ref34_*.jpg` (foto | 85 %/0,6 | 90 %/0,8 | reference).
 
-Næste skridt, billigst først: ret prompten (ingen grønne tage, ingen biler) og filtrér svage kanter fra skygger
-og løv; derefter evt. en LoRA trænet på de 80 færdige celler (svært på 8 GB), eller lokal tegning efterfulgt
-af en pudsning med OpenAI-modellen.
+**Hurtig runde 30/11** (ny prompt uden grønne tage og biler, kanter i beplantning fjernet): de grønne tage, bilerne
+og klodsen i parken forsvandt, men hvor de var, kom grå udtværede pletter, og parker blev til slørede klatter.
+Billedet blev gråere. Lav guidance (4) ændrer næsten intet. Konklusion: på GTX 1070 med den lille ControlNet og
+uden stilmodel er loftet nået. At fjerne kanter i det grønne er nu valgfrit (`FJERN_GROENT=1`).
+
+## Næste: lokal tegning på brugerens pc (RTX 4080 Super, 16 GB)
+
+Aftalt 30/11: der skal flere byer, så det er værd at gøre lokal tegning god nok. Pc'en (Windows) har et
+RTX 4080 Super med 16 GB, ca. 6-10 gange hurtigere end serverens kort. Plan:
+
+1. Brugeren starter en Claude Code-session på pc'en i en klon af repoet (Docker Desktop med WSL2 og en nyere
+   NVIDIA-driver; `docker run --gpus all` som på serveren). Hent de tegnede celler fra `data-aalborg`.
+2. Kør prøven med den fulde ControlNet (`KONTROLNET=diffusers/controlnet-canny-sdxl-1.0`) og bycelle 3_4 som
+   reference, uden CPU-offload (skal slås fra i scriptet), for at se, hvor meget det alene giver.
+3. Træn en SDXL-LoRA på de 80 tegnede celler (fx kohya sd-scripts, kun UNet, 1024 px, bf16, ca. 1-2 timer).
+   Brug den med ControlNet canny. Det er det eneste, der realistisk kan ramme den malede stil.
+4. Sammenlign med OpenAI-cellerne på de fire prøveceller. Er det godt nok: tegn Nørresundby og lufthavnen
+   lokalt (forventet under et minut pr. celle) gennem den samme `mosaik.py` og `fliser.py`.
+
+Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre varme og støj.
+
 
 ## Kendte fejl i kortet
 

@@ -22,12 +22,14 @@ IND, UD = Path(os.environ.get('IND', '/ind')), Path(os.environ.get('UD', '/ud'))
 STIL = os.environ.get('STIL', '/stil.png')
 CELLER = os.environ.get('CELLER', '').split()
 PROEVE = os.environ.get('PROEVE', 'stil')
-PROMPT = ("isometric illustrated city map, hand-painted digital illustration, warm terracotta red tile roofs and dark "
-          "slate roofs, cream and white facades with neat rows of windows, light warm-grey streets and paving, lush "
-          "rounded green trees, soft even daylight, gentle short shadows, clean crisp edges, miniature city game art")
-NEGATIV = ("photo, photorealistic, blurry, noise, grain, washed out, desaturated, blue tint, cars, people, text, labels, "
-           "watermark, distorted, warped, melted, smeared, low quality")
-# (navn, hvor meget der males om 0-1, hvor hårdt kanterne låses, hvor stærkt stilbilledet trækker)
+PROMPT = ("isometric illustrated city map, hand-painted digital illustration, terracotta red tile roofs and dark grey "
+          "slate roofs, cream and white facades with neat rows of windows, light warm-grey streets and paving, rounded "
+          "trees only in parks and along streets, soft even daylight, gentle short shadows, clean crisp edges, finely "
+          "detailed miniature city")
+NEGATIV = ("photo, photorealistic, blurry, noise, grain, washed out, desaturated, blue tint, green roof, rooftop garden, "
+           "grass on roofs, moss, cars, parked cars, vehicles, people, text, labels, watermark, 3d render, cgi, glossy, "
+           "plastic, distorted, warped, melted, smeared, low quality")
+# (navn, hvor meget der males om 0-1, hvor hårdt kanterne låses, hvor stærkt stilbilledet trækker[, guidance])
 # Stilstyrke som tal: stilbilledet virker i alle lag (stærkt, men kan låne indhold fra stilbilledet).
 # Som 'blok:x': kun i stilblokken (InstantStyle), som ikke låner indhold, men trækker svagere.
 INDSTILLINGER = [('alle06', 0.75, 0.9, 0.6), ('alle08', 0.90, 1.0, 0.8), ('blok15', 0.90, 1.0, 'blok:1.5')]
@@ -66,9 +68,20 @@ for fil in filer:
     foto = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
     graa = cv2.GaussianBlur(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (0, 0), 1.2)
     kanter = cv2.Canny(graa, 60, 150)
+    # Kanter i beplantning (grønt i fotoet) og små løsrevne stumper fra løv og skygger låser modellen fast på noget,
+    # den så tegner som klodser. Fjern dem; husenes og gadernes lange kanter bliver.
+    if os.environ.get('FJERN_GROENT'):   # valgfrit: uden kanter tegner modellen parker som slørede klatter
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        groen = cv2.inRange(hsv, (30, 35, 25), (95, 255, 255))
+        groen = cv2.morphologyEx(groen, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+        kanter[cv2.dilate(groen, np.ones((7, 7), np.uint8)) > 0] = 0
+    n, etiket, stat, _ = cv2.connectedComponentsWithStats(kanter, connectivity=8)
+    kanter[np.isin(etiket, np.where(stat[:, cv2.CC_STAT_AREA] < 40)[0])] = 0
+    if os.environ.get('GEM_KANTER'): cv2.imwrite(str(UD / f'kanter_{fil.stem}.png'), kanter)
     kantbillede = Image.fromarray(np.dstack([kanter] * 3))
     raekke = [bgr]
-    for navn, styrke, laas, stilstyrke in INDSTILLINGER:
+    for navn, styrke, laas, stilstyrke, *rest in INDSTILLINGER:
+        vejledning = rest[0] if rest else 6.0
         t = time.time()
         ekstra = {}
         if stil is not None:
@@ -77,7 +90,7 @@ for fil in filer:
             else: pipe.set_ip_adapter_scale(stilstyrke)
             ekstra['ip_adapter_image'] = stil
         ud = pipe(prompt=PROMPT, negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
-                  controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=6.0,
+                  controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=vejledning,
                   generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
         cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}.png'), ud_bgr)
