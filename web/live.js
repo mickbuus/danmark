@@ -63,6 +63,10 @@
   });
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
   hentStop(); setInterval(hentStop, 30 * 60 * 1000);
+  // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
+  let steder = [], valgtSted = null;
+  fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; }).catch(() => {});
+  const SYMBOL = { 'Kirke': '✝', 'Slot': '♜', 'Museum': 'M', 'Rådhus': '⌂', 'Historisk bygning': '⌂', 'Udsigt': '◎', 'Ruin': '▲' };
 
   const nuTid = () => Date.now() / 1000 + forskydning;
 
@@ -342,6 +346,33 @@
     trafik.andel = bilAndel;
   }
 
+  // Et skilt pr. seværdighed: en streg fra stedet på jorden op til skiltet på taget, et symbol og (tæt på) navnet.
+  function tegnSteder(skala, synlig) {
+    const r = skala >= .3 ? 13 : 10;
+    for (const s of steder) {
+      const jord = tilSkaerm(s.x, s.y), p = tilSkaerm(s.x, s.y - s.op);
+      if (!synlig(p)) continue;
+      const aktiv = valgtSted && valgtSted.id === s.id;
+      ctx.save();
+      if (p.y < jord.y - r) {
+        ctx.strokeStyle = 'rgb(22 50 58 / .55)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(jord.x, jord.y); ctx.lineTo(p.x, p.y + r); ctx.stroke();
+        ctx.fillStyle = BLAEK; ctx.beginPath(); ctx.arc(jord.x, jord.y, 2.5, 0, 7); ctx.fill();
+      }
+      ctx.shadowColor = 'rgb(0 0 0 / .3)'; ctx.shadowBlur = 6; ctx.shadowOffsetY = 1;
+      ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fillStyle = aktiv ? '#ffd23f' : '#f6f3ec'; ctx.fill();
+      ctx.shadowColor = 'transparent'; ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke();
+      ctx.fillStyle = BLAEK; ctx.font = `700 ${Math.round(r * 1.05)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(SYMBOL[s.type] || '★', p.x, p.y + 1);
+      if (skala >= .3) {
+        ctx.font = '600 12.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+        ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgb(246 243 236 / .95)'; ctx.strokeText(s.navn, p.x + r + 5, p.y + 1);
+        ctx.fillStyle = BLAEK; ctx.fillText(s.navn, p.x + r + 5, p.y + 1);
+      }
+      ctx.restore();
+      tegnede.push({ p, r: r + 2, sted: s, prioritet: 1 });
+    }
+  }
+
   function tegn() {
     // Højst dobbelt opløsning: telefoner har ofte 3x, og det tredobler arbejdet uden at kunne ses på køretøjerne.
     const dpr = Math.min(window.devicePixelRatio || 1, 2), w = laerred.clientWidth, h = laerred.clientHeight;
@@ -448,6 +479,7 @@
           tegnede.push({ p, r: str / 2, noegle: 'fly:' + (f.id || f.navn), tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
         }
       }
+      tegnSteder(skala, synlig);
     }
     nedboer(w, h);
     if (foelg) {
@@ -469,7 +501,29 @@
     const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk'); luk.onclick = lukPanel; h.append(luk);
     return h;
   }
-  function lukPanel() { valgtTur = null; valgtStop = null; foelg = false; if (panel) panel.hidden = true; }
+  function lukPanel() { valgtTur = null; valgtStop = null; valgtSted = null; foelg = false; if (panel) panel.hidden = true; }
+
+  // Panelet for en seværdighed: billede med fotograf og licens, navn, type, Wikipedias indledning og et link.
+  function visSted(s) {
+    if (!panel) return;
+    valgtTur = null; valgtStop = null; valgtSted = s;
+    const indhold = [];
+    if (s.billede) {
+      const fig = el('figure', '', 'stedbillede'), img = new Image();
+      img.src = s.billede; img.alt = s.navn; img.loading = 'lazy'; fig.append(img);
+      const kredit = el('a', s.foto, 'kredit'); kredit.href = s.fotoside; kredit.target = '_blank'; kredit.rel = 'noopener';
+      fig.append(kredit); indhold.push(fig);
+    }
+    const tekst = el('div', '', 'stedtekst');
+    if (s.tekst) tekst.append(el('p', s.tekst));
+    else tekst.append(el('p', 'Der er ingen artikel om stedet på Wikipedia endnu.', 'tom'));
+    if (s.wiki) { const l = el('a', 'Læs mere på Wikipedia'); l.href = s.wiki; l.target = '_blank'; l.rel = 'noopener'; tekst.append(l); }
+    indhold.push(tekst);
+    const titel = el('div', '', 'stopnavn'); titel.append(el('strong', s.navn), el('span', s.type));
+    panel.replaceChildren(hoved(titel), ...indhold, el('p', s.tekst ? 'Tekst: Wikipedia (CC BY-SA 4.0). Sted: OpenStreetMap.' : 'Sted: OpenStreetMap.', 'note'));
+    panel.setAttribute('aria-label', s.navn);
+    panel.hidden = false;
+  }
   function saetFoelg(til) {
     foelg = til;
     const knap = panel && panel.querySelector('.foelg');
@@ -554,6 +608,7 @@
     if (!hit) return lukPanel();
     if (hit.t.tur) return visTur(hit.t.tur);
     if (hit.t.stop) return visStop(hit.t.stop);
+    if (hit.t.sted) return visSted(hit.t.sted);
     lukPanel();
     if (maerkat) {
       valgt = hit.t; maerkat.hidden = false;

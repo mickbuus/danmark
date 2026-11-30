@@ -1,0 +1,178 @@
+{
+"kilde": "OpenStreetMap (ODbL); tekster fra dansk Wikipedia (CC BY-SA 4.0)",
+"hentet": "2026-11-30",
+"steder": [
+{
+"id": "n5764565178",
+"navn": "Aalborg Adventistkirke",
+"type": "Kirke",
+"x": 1757,
+"y": 5700,
+"op": 145
+},
+{
+"id": "w124181391",
+"navn": "Bethaniakirken",
+"type": "Kirke",
+"x": 5225,
+"y": 6605,
+"op": 92,
+"tekst": "Bethaniakirken ligger i Aalborg og er en evangelisk frikirke, som er medlem af Evangelisk Frikirke Danmark. Menigheden er grundlagt i 1887 og har i foråret 2012 kunne fejre sit 125 års jubilæum.",
+"wiki": "https://da.wikipedia.org/wiki/Bethaniakirken_(Aalborg)"
+},
+{
+"id": "w511572052",
+"navn": "Bethelkirken",
+"type": "Kirke",
+"x": 3518,
+"y": 5576,
+"op": 145,
+"tekst": "Bethelkirken er en frikirke i Aalborg, der er medlem af Baptistkirken i Danmark. Menigheden blev oprettet i 1840 og fejrede i 2010 170-årsjubilæum.",
+"wiki": "https://da.wikipedia.org/wiki/Bethelkirken"
+},
+{
+"id": "w72450039",
+"navn": "Budolfi Kirke",
+"type": "Kirke",
+"x": 1557,
+"y": 2890,
+"op": 296,
+"tekst": "Budolfi Kirke er Aalborgs domkirke med en central placering i byen på Budolfi Kirkeplads mellem Algade og Gammeltorv. Kirkens nuværende form er fra 1941-43, hvor kirken gennemgik en større udvidelse og ombygning. Forinden har der ligget en trækirke fra 1000-tallet.",
+"wiki": "https://da.wikipedia.org/wiki/Budolfi_Kirke",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/73/Aalborg_church.JPG/330px-Aalborg_church.JPG",
+"foto": "Foto: ukendt, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Aalborg_church.JPG"
+},
+{
+"id": "w72448588",
+"navn": "Vor Frue Kirke",
+"type": "Kirke",
+"x": 4119,
+"y": 3988,
+"op": 230,
+"tekst": "Vor Frue Kirke er beliggende på Vor Frue Plads i centrum af Aalborg tæt ved Bredegade (gågaden). Den er bygget efter tegninger af arkitekt J.E. Gnudtzmann. Kirken blev indviet søndag d. 22. december 1878. Den er opført i røde mursten med sort tegltag.",
+"wiki": "https://da.wikipedia.org/wiki/Vor_Frue_Kirke_(Aalborg)",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/VorFrueKirke-Aalborg-1.jpg/330px-VorFrueKirke-Aalborg-1.jpg",
+"foto": "Foto: Edam66 at Danish Wikipedia, Public domain",
+"fotoside": "https://commons.wikimedia.org/wiki/File:VorFrueKirke-Aalborg-1.jpg"
+},
+{
+"id": "w88298983",
+"navn": "Aalborg Historiske Museum",
+"type": "Museum",
+"x": 708,
+"y": 2709,
+"op": 79,
+"tekst": "Aalborg Historiske Museum er kulturhistorisk museum for Aalborg og den sydlige del af Nordjyllands Amt. Museet er en afdeling af Nordjyllands Historiske Museum med beliggenhed i Aalborgs bymidte i Algade 48.",
+"wiki": "https://da.wikipedia.org/wiki/Aalborg_Historiske_Museum",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/2/2d/Museumsbygning_Aalborg_Historiske_Museum_01.jpg/330px-Museumsbygning_Aalborg_Historiske_Museum_01.jpg",
+"foto": "Foto: Pibens, CC BY-SA 4.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Museumsbygning_Aalborg_Historiske_Museum_01.jpg"
+},
+{
+"id": "w72589954",
+"navn": "Aalborg Rådhus",
+"type": "Rådhus",
+"x": 2287,
+"y": 2611,
+"op": 54,
+"tekst": "Aalborg Rådhus, opført i 1762 i senbarokstil, dannede indtil 1912 rammen om Aalborg Kommunes administration, men anvendes i dag udelukkende til vielser og repræsentative formål. Over indgangsdøren ses Frederik den 5.'s valgsprog \"Forsigtig og Bestandig\".",
+"wiki": "https://da.wikipedia.org/wiki/Aalborg_R%C3%A5dhus",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/e/ed/Old_City_Hall_%28Aalborg%29.jpg/330px-Old_City_Hall_%28Aalborg%29.jpg",
+"foto": "Foto: Simon Q from United Kingdom, CC BY 2.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Old_City_Hall_%28Aalborg%29.jpg"
+},
+{
+"id": "w88867986",
+"navn": "Aalborghus",
+"type": "Slot",
+"x": 4361,
+"y": 1753,
+"op": 79,
+"tekst": "Aalborghus Slot i det centrale Aalborg er opført 1539-53 af Christian III ved Martin Bussert til erstatning af det Aalborghus, som blev ødelagt under Grevens Fejde. Slottet er firelænget og ligger bag volde nær Aalborgs havnefront. Aalborghus er Danmarks eneste bevarede regnskabsslot.",
+"wiki": "https://da.wikipedia.org/wiki/Aalborghus",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg/330px-Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg",
+"foto": "Foto: Västgöten, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg"
+},
+{
+"id": "n9604131179",
+"navn": "Gråbrødrekloster Museet",
+"type": "Museum",
+"x": 2948,
+"y": 3377,
+"op": 79
+},
+{
+"id": "w1449481736",
+"navn": "Haandværkerhuset",
+"type": "Historisk bygning",
+"x": 507,
+"y": 656,
+"op": 79
+},
+{
+"id": "w43108706",
+"navn": "Hjelmerstald",
+"type": "Seværdighed",
+"x": 3389,
+"y": 3791,
+"op": 26,
+"tekst": "Hjelmerstald er en gade i Aalborg. Hjelmerstald er et af de ældste, bevarede kvarterer i Aalborg.",
+"wiki": "https://da.wikipedia.org/wiki/Hjelmerstald",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/ff/Hjelmerstald_-_panoramio.jpg/330px-Hjelmerstald_-_panoramio.jpg",
+"foto": "Foto: Jan Hazevoet, CC BY 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Hjelmerstald_-_panoramio.jpg"
+},
+{
+"id": "w7930700",
+"navn": "Jomfru Ane Gade",
+"type": "Seværdighed",
+"x": 1242,
+"y": 1285,
+"op": 26,
+"tekst": "Jomfru Ane Gade – af de lokale ofte blot kaldt Gaden, er en 150 meter lang og forholdsvis smal gågade i det centrale Aalborg, der udelukkende består af mere end 20 restauranter, diskoteker og værtshuse. Gadens flere end 20 restauranter og diskoteker omsætter for ca. 300 mio. kr. om året og har mellem 200 og 300 arbejdspladser.",
+"wiki": "https://da.wikipedia.org/wiki/Jomfru_Ane_Gade",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Jomfru_Ane_Gade%2C_2021.jpg/330px-Jomfru_Ane_Gade%2C_2021.jpg",
+"foto": "Foto: Thomas Dahlstrøm Nielsen, CC BY-SA 4.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Jomfru_Ane_Gade%2C_2021.jpg"
+},
+{
+"id": "w1310918253",
+"navn": "Kong Christian IX's Rytterstatue",
+"type": "Kunstværk",
+"x": 888,
+"y": 6187,
+"op": 20
+},
+{
+"id": "n5922238575",
+"navn": "Salling Rooftop",
+"type": "Udsigt",
+"x": 3130,
+"y": 3255,
+"op": 132
+},
+{
+"id": "r9244126",
+"navn": "Utzon Center",
+"type": "Museum",
+"x": 5460,
+"y": 1715,
+"op": 79,
+"tekst": "Utzon Center er et udstillingssted i Aalborg, der blev indviet i maj 2008. Museet udstiller design, arkitektur og kunst, og det er tegnet af Jørn Utzon og sønnen Kim Utzon. Utzon Center blev Jørn Utzons sidste værk inden hans død i november 2008.",
+"wiki": "https://da.wikipedia.org/wiki/Utzon_Center",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Utzon_Center%2C_west_side%2C_Aalborg.jpg/330px-Utzon_Center%2C_west_side%2C_Aalborg.jpg",
+"foto": "Foto: Liberaler Humanist, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Utzon_Center%2C_west_side%2C_Aalborg.jpg"
+},
+{
+"id": "n7627673475",
+"navn": "Vesterport",
+"type": "Ruin",
+"x": 590,
+"y": 2771,
+"op": 13
+}
+]
+}
