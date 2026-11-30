@@ -11,9 +11,21 @@
   // Køretøjer tegnes på et lag for sig. Bagefter viskes det ud, der står bag et hus (skjul.png, se pipeline/skjul.py),
   // og laget lægges oven på kortet.
   const lag = document.createElement('canvas'), lagCtx = lag.getContext('2d');
+  // Med WebGL tegnes køretøjerne på et lærred for sig under 2D-lærredet (gl.js); ellers på 2D-laget ovenfor.
+  const ctx2d = ctx, glLaerred = document.createElement('canvas');
+  glLaerred.className = 'live-gl'; glLaerred.setAttribute('aria-hidden', 'true'); laerred.before(glLaerred);
+  let glLag = null;
+  try { glLag = window.lavGLLag ? lavGLLag(glLaerred, ctx2d) : null; } catch (e) { glLag = null; }
+  if (!glLag) glLaerred.remove();
+  let skjulLille = null;   // masken skaleret ned til højst 4096 px (mange telefoners grænse for teksturer)
   const skjul = new Image(); let skjulKlar = false, skjulPrik = null;
   skjul.onload = () => {
     skjulKlar = true;
+    try {
+      const f = Math.min(1, 4096 / Math.max(skjul.width, skjul.height)), c = document.createElement('canvas');
+      c.width = Math.round(skjul.width * f); c.height = Math.round(skjul.height * f); c.getContext('2d').drawImage(skjul, 0, 0, c.width, c.height);
+      skjulLille = c;
+    } catch (e) {}
     try {   // groft gitter (1/8 af masken) til at afgøre, om et køretøj kan klikkes på
       const c = document.createElement('canvas'); c.width = Math.ceil(skjul.width / 8); c.height = Math.ceil(skjul.height / 8);
       const g = c.getContext('2d'); g.drawImage(skjul, 0, 0, c.width, c.height);
@@ -424,6 +436,7 @@
         } else if (synlig(p)) {
           ting.push({ y: p.y, tegn: () => {
             if (nat > .35) lygter(p, s.dx, s.dy, VOGN.bus, skala, nat, 22, 7);
+            if (glLag) glLag.skjulTekst = bagHus(s.x, s.y);
             const o = bus(p, s.dx, s.dy, skala, k.linje);
             if (!bagHus(s.x, s.y)) tegnede.push({ p: o.midt, r: o.r, tur: k.id, prioritet: 0 });
           } });
@@ -444,10 +457,17 @@
       // Busser, tog og biler hører til på jorden: de tegnes på laget, alt uden for kortets kant skæres væk, og det,
       // der står bag et hus, viskes ud.
       const hoved = ctx;
+      const ho = kortStr && tilSkaerm(0, 0), vn = kortStr && tilSkaerm(kortStr[0], kortStr[1]);
+      if (glLag) {
+        glLag.start(laerred.width, laerred.height); ctx = glLag; ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        for (const t of ting) t.tegn();
+        ctx = hoved; glLag.skjulTekst = false;
+        glLag.tegn(kortStr ? [ho.x * dpr, ho.y * dpr, (vn.x - ho.x) * dpr, (vn.y - ho.y) * dpr] : null);
+        if (skjulLille && kortStr) glLag.maske(skjulLille, ho.x * dpr, ho.y * dpr, vn.x * dpr, vn.y * dpr);
+      } else {
       if (lag.width !== laerred.width || lag.height !== laerred.height) { lag.width = laerred.width; lag.height = laerred.height; }
       ctx = lagCtx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
       ctx.save();
-      const ho = kortStr && tilSkaerm(0, 0), vn = kortStr && tilSkaerm(kortStr[0], kortStr[1]);
       if (kortStr) { ctx.beginPath(); ctx.rect(ho.x, ho.y, vn.x - ho.x, vn.y - ho.y); ctx.clip(); }
       for (const t of ting) t.tegn();
       ctx.restore();
@@ -463,6 +483,7 @@
       }
       ctx = hoved;
       if (lag.width && lag.height) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lag, 0, 0); ctx.restore(); }
+      }
 
       if (data) {
         for (const s of data.skibe) {

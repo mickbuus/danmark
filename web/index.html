@@ -8,6 +8,12 @@
 <meta property="og:title" content="Levende kort">
 <meta property="og:image" content="https://levendekort.dk/aalborg/forside.jpg">
 <link rel="stylesheet" href="kort.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#186880">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/ikoner/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Levende kort">
 </head>
 <body class="danmark">
 <svg id="danmark" role="img" aria-label="Danmarkskort. De byer, der er tegnet, lyser op." preserveAspectRatio="xMidYMid meet"></svg>
@@ -23,5 +29,6 @@
 <a id="bykort" class="bykort" hidden></a>
 <footer class="kilde">Kystlinjer: Natural Earth · Byerne er tegnet med AI ud fra skråfotos fra Klimadatastyrelsen</footer>
 <script src="forside.js"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

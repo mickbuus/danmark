@@ -1,0 +1,16 @@
+{
+  "name": "Levende kort",
+  "short_name": "Levende kort",
+  "description": "Tegnede miniaturekort over danske byer med busser, tog, skibe og fly.",
+  "lang": "da",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#186880",
+  "theme_color": "#186880",
+  "icons": [
+    { "src": "/ikoner/ikon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/ikoner/ikon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "/ikoner/ikon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

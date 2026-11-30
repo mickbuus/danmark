@@ -8,6 +8,12 @@
 <meta property="og:title" content="Aalborg · Levende kort">
 <meta property="og:image" content="https://levendekort.dk/aalborg/forside.jpg">
 <link rel="stylesheet" href="../kort.css">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="theme-color" content="#186880">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/ikoner/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Levende kort">
 </head>
 <body data-by="aalborg">
 <div id="kort" role="application" aria-label="Tegnet kort over Aalborg midtby. Træk for at flytte, rul for at zoome."></div>
@@ -29,7 +35,9 @@
 <footer class="kilde">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Biler: simuleret på vejnet fra © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> · Seværdigheder: OpenStreetMap og <a href="https://da.wikipedia.org" rel="noopener">Wikipedia</a> · Fly: adsb.lol · Vejr: Open-Meteo</footer>
 <script src="../lib/openseadragon.min.js"></script>
 <script src="../kort.js"></script>
+<script src="../gl.js"></script>
 <script src="../trafik.js"></script>
 <script src="../live.js"></script>
+<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>
