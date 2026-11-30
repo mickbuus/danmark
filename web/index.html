@@ -4,20 +4,24 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Levende kort</title>
-<meta name="description" content="Tegnede miniaturekort over danske byer. Første by er Aalborg.">
+<meta name="description" content="Tegnede miniaturekort over danske byer med busser, tog, skibe og fly. Første by er Aalborg.">
 <meta property="og:title" content="Levende kort">
 <meta property="og:image" content="https://levendekort.dk/aalborg/forside.jpg">
 <link rel="stylesheet" href="kort.css">
 </head>
-<body class="forside">
-<main>
+<body class="danmark">
+<svg id="danmark" role="img" aria-label="Danmarkskort. De byer, der er tegnet, lyser op." preserveAspectRatio="xMidYMid meet"></svg>
+<header class="skilt">
   <h1>Levende kort</h1>
-  <p class="intro">Danske byer som tegnede miniaturekort, du kan zoome rundt i. Vi begynder i Aalborg, og flere byer kommer til.</p>
-  <a class="by" href="aalborg/">
-    <img src="aalborg/forside.jpg" alt="Tegnet kort over Aalborg midtby set skråt fra syd" width="1200" height="967">
-    <span>Aalborg</span>
-  </a>
-  <footer>Kortene er tegnet med AI ud fra skråfotos. Indeholder data fra Klimadatastyrelsen, Skråfoto.</footer>
-</main>
+  <p>Danske byer som tegnede miniaturekort med busser, tog, skibe og fly. Byerne, der er tegnet, lyser op.</p>
+  <nav aria-label="Byer">
+    <ul id="byliste" class="byliste">
+      <li><a href="aalborg/">Aalborg</a></li>
+    </ul>
+  </nav>
+</header>
+<a id="bykort" class="bykort" hidden></a>
+<footer class="kilde">Kystlinjer: Natural Earth · Byerne er tegnet med AI ud fra skråfotos fra Klimadatastyrelsen</footer>
+<script src="forside.js"></script>
 </body>
 </html>
