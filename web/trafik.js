@@ -16,7 +16,7 @@ window.trafik = (() => {
     ['#e9e1cf', 4], ['#3e6b4f', 3], ['#5b3b2e', 3], ['#d7a531', 2], ['#4b8fc7', 3]];
   const dag = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
 
-  let mPrPx = .1, sinE = Math.SQRT1_2, bredde = 0, hoejde = 0, km = 0, klar = false, paa = true;
+  let mPrPx = .1, sinE = Math.SQRT1_2, bredde = 0, hoejde = 0, km = 0, klar = false, paa = true, andel = 1, sidstFjernet = 0;
   let baner = [], ud = [], ind = [], stoerst = [], grad = [], inde = [], indgange = [], sidegader = [];
   let biler = [], naesteId = 1, sidst = 0, sidstTilfoejet = 0;
   const kryds = new Map();          // knude -> { bil, t }: hvem der er ude i krydset lige nu
@@ -86,8 +86,8 @@ window.trafik = (() => {
   function maal(nu) {
     const dele = Object.fromEntries(dag.formatToParts(new Date(nu * 1000)).map(d => [d.type, d.value]));
     const profil = dele.weekday === 'Sat' || dele.weekday === 'Sun' ? WEEKEND : HVERDAG;
-    const t = +dele.hour, f = +dele.minute / 60, andel = profil[t] * (1 - f) + profil[(t + 1) % 24] * f;
-    return Math.round(km * PR_KM * andel);
+    const t = +dele.hour, f = +dele.minute / 60, tid = profil[t] * (1 - f) + profil[(t + 1) % 24] * f;
+    return Math.round(km * PR_KM * tid * andel);   // andel: færre biler på langsomme enheder (sættes af live.js)
   }
 
   // Er der plads til en ny bil på banen ved position s?
@@ -112,6 +112,11 @@ window.trafik = (() => {
       sidstTilfoejet = tid;
       if (indgange.length && Math.random() < .78) { const b = tilfaeldig(indgange); if (ledig(b, 0)) { const c = nyBil(b, 0); biler.push(c); b.biler.push(c); } }
       else if (sidegader.length) { const b = tilfaeldig(sidegader), s = b.l * (.2 + Math.random() * .6); if (ledig(b, s)) { const c = nyBil(b, s); c.v = 0; biler.push(c); b.biler.push(c); } }
+    }
+    // Langt flere biler end ønsket (fx når andelen er sat ned på en telefon): fjern en ad gangen, ikke alle på én gang.
+    if (biler.length > oensket * 1.15 + 3 && tid - sidstFjernet > 150) {
+      sidstFjernet = tid; const c = biler.splice(Math.floor(Math.random() * biler.length), 1)[0];
+      slip(c); c.bane.biler.splice(c.bane.biler.indexOf(c), 1);
     }
     for (const b of baner) b.biler.sort((x, y) => y.s - x.s);     // forreste bil først
     const fjern = new Set();
@@ -194,6 +199,8 @@ window.trafik = (() => {
     get biler() { return paa ? biler : []; },
     get klar() { return klar; },
     get paa() { return paa; },
+    get andel() { return andel; },
+    set andel(v) { andel = Math.min(Math.max(v, .05), 1); },
     set paa(v) { paa = !!v; if (!paa) { biler = []; kryds.clear(); for (const b of baner) b.biler.length = 0; } },
   };
 })();

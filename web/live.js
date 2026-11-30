@@ -326,8 +326,26 @@
     }
   }
 
+  // Færre simulerede biler på telefoner, og færre endnu, hvis enheden ikke kan følge med: måler, hvor lang tid
+  // hvert billede tager, og skruer ned (eller op igen, dog ikke over loftet), så kortet stadig er let at trække i.
+  const telefon = matchMedia('(pointer: coarse)').matches || Math.min(innerWidth, innerHeight) < 600;
+  const bilLoft = telefon ? .2 : 1;
+  let bilAndel = bilLoft, billedtid = 16, sidstBillede = performance.now(), sidstTilpasset = 0;
+  if (window.trafik) trafik.andel = bilAndel;
+  function tilpasBiler() {
+    const nu = performance.now(), dt = nu - sidstBillede; sidstBillede = nu;
+    if (dt < 200) billedtid = billedtid * .95 + dt * .05;          // spring pauser over (fx skjult fane)
+    if (!window.trafik || nu - sidstTilpasset < 2000) return;
+    sidstTilpasset = nu;
+    if (billedtid > 24 && bilAndel > .08) bilAndel *= .7;
+    else if (billedtid < 18 && bilAndel < bilLoft) bilAndel = Math.min(bilLoft, bilAndel * 1.15);
+    trafik.andel = bilAndel;
+  }
+
   function tegn() {
-    const dpr = window.devicePixelRatio || 1, w = laerred.clientWidth, h = laerred.clientHeight;
+    // Højst dobbelt opløsning: telefoner har ofte 3x, og det tredobler arbejdet uden at kunne ses på køretøjerne.
+    const dpr = Math.min(window.devicePixelRatio || 1, 2), w = laerred.clientWidth, h = laerred.clientHeight;
+    tilpasBiler();
     if (laerred.width !== Math.round(w * dpr) || laerred.height !== Math.round(h * dpr)) { laerred.width = Math.round(w * dpr); laerred.height = Math.round(h * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     tegnede = [];
@@ -403,10 +421,17 @@
       for (const t of ting) t.tegn();
       ctx.restore();
       if (skjulKlar && kortStr) {
-        ctx.globalCompositeOperation = 'destination-out'; ctx.drawImage(skjul, ho.x, ho.y, vn.x - ho.x, vn.y - ho.y); ctx.globalCompositeOperation = 'source-over';
+        // Kun den del af masken, der er på skærmen (hele masken skaleret hvert billede er tungt på en telefon).
+        const sx = skjul.width / (vn.x - ho.x), sy = skjul.height / (vn.y - ho.y);
+        const x0 = Math.max(0, -ho.x), y0 = Math.max(0, -ho.y), x1 = Math.min(vn.x - ho.x, w - ho.x), y1 = Math.min(vn.y - ho.y, h - ho.y);
+        if (x1 > x0 && y1 > y0) {
+          ctx.globalCompositeOperation = 'destination-out';
+          ctx.drawImage(skjul, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, ho.x + x0, ho.y + y0, x1 - x0, y1 - y0);
+          ctx.globalCompositeOperation = 'source-over';
+        }
       }
       ctx = hoved;
-      ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lag, 0, 0); ctx.restore();
+      if (lag.width && lag.height) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lag, 0, 0); ctx.restore(); }
 
       if (data) {
         for (const s of data.skibe) {
