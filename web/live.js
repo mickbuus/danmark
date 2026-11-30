@@ -1,5 +1,6 @@
 // Tegner det, der bevæger sig, oven på kortet: busser og tog efter køreplanen, fly og skibe - samt stoppesteder.
 // Tjenesten /live/<by> sender positioner i kortets pixelkoordinater; her flyttes de jævnt mellem svarene.
+window.levende = window.levende || {};
 (() => {
   const by = document.body.dataset.by;
   const laerred = document.getElementById('live');
@@ -86,8 +87,8 @@
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
   hentStop(); setInterval(hentStop, 30 * 60 * 1000);
   // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
-  let steder = [], valgtSted = null;
-  fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; }).catch(() => {});
+  let steder = [], valgtSted = null, markering = null;
+  const stederKlar = fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; return steder; }).catch(() => []);
   const SYMBOL = { 'Kirke': '✝', 'Slot': '♜', 'Museum': 'M', 'Rådhus': '⌂', 'Historisk bygning': '⌂', 'Udsigt': '◎', 'Ruin': '▲' };
 
   const nuTid = () => Date.now() / 1000 + forskydning;
@@ -391,6 +392,11 @@
         ctx.fillStyle = BLAEK; ctx.fillText(s.navn, p.x + r + 5, p.y + 1);
       }
       ctx.restore();
+      if (window.levende.stemplet && levende.stemplet(s)) {   // stemplet: et guldflueben på skiltet
+        const bx = p.x + r * .75, by = p.y - r * .75;
+        ctx.beginPath(); ctx.arc(bx, by, 6.5, 0, 7); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = BLAEK; ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx - 3, by); ctx.lineTo(bx - .8, by + 2.4); ctx.lineTo(bx + 3.2, by - 2.6); ctx.lineWidth = 1.8; ctx.stroke();
+      }
       tegnede.push({ p, r: r + 2, sted: s, prioritet: 1 });
     }
   }
@@ -516,6 +522,12 @@
       }
       if (!UDEN.has('skilte')) tegnSteder(skala, synlig);
     }
+    if (markering && performance.now() < markering.til && viser.world.getItemCount()) {   // pulserende ring om et søgt sted
+      const p = tilSkaerm(markering.x, markering.y), f = (performance.now() % 1200) / 1200;
+      ctx.save(); ctx.lineWidth = 3; ctx.strokeStyle = `rgb(255 210 63 / ${1 - f})`;
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, 12 + f * 30, (12 + f * 30) * sinE, 0, 0, 7); ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke(); ctx.restore();
+    }
     if (!UDEN.has('regn')) nedboer(w, h);
     if (foelg) {
       if (foelgTil) viser.viewport.panTo(viser.viewport.imageToViewportCoordinates(foelgTil.x, foelgTil.y), true);
@@ -536,7 +548,7 @@
     const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk'); luk.onclick = lukPanel; h.append(luk);
     return h;
   }
-  function lukPanel() { valgtTur = null; valgtStop = null; valgtSted = null; foelg = false; if (panel) panel.hidden = true; }
+  function lukPanel() { valgtTur = null; valgtStop = null; valgtSted = null; foelg = false; if (panel) panel.hidden = true; if (levende.naarLuk) levende.naarLuk(); }
 
   // Panelet for en seværdighed: billede med fotograf og licens, navn, type, Wikipedias indledning og et link.
   function visSted(s) {
@@ -558,6 +570,7 @@
     panel.replaceChildren(hoved(titel), ...indhold, el('p', s.tekst ? 'Tekst: Wikipedia (CC BY-SA 4.0). Sted: OpenStreetMap.' : 'Sted: OpenStreetMap.', 'note'));
     panel.setAttribute('aria-label', s.navn);
     panel.hidden = false;
+    if (levende.naarSted) levende.naarSted(s, panel);
   }
   function saetFoelg(til) {
     foelg = til;
@@ -595,6 +608,7 @@
     knap.disabled = !paaKortNu && !foelg;
     panel.replaceChildren(hoved(maerke(t.linje, t.type), el('strong', `mod ${t.mod}`), knap), liste, el('p', 'Tider efter køreplanen, ikke bussens faktiske position.', 'note'));
     panel.setAttribute('aria-label', `Køreplan for ${t.type === 'tog' ? 'tog' : 'bus'} ${t.linje}`);
+    panel.dataset.visning = 'tur'; if (levende.naarLuk) levende.naarLuk();
     panel.hidden = false;
     const aktuel = liste.querySelector('.naeste');
     liste.scrollTop = rul ? (aktuel ? Math.max(aktuel.offsetTop - liste.offsetTop - 40, 0) : 0) : top;
@@ -625,6 +639,7 @@
     if (!s.afgange.length) liste.append(el('li', 'Ingen flere afgange i dag.', 'tom'));
     panel.replaceChildren(hoved(titel), liste, el('p', 'Afgange efter køreplanen. Tryk på en afgang for at se ruten.', 'note'));
     panel.setAttribute('aria-label', `Afgange fra ${s.navn}`);
+    panel.dataset.visning = 'stop'; if (levende.naarLuk) levende.naarLuk();
     panel.hidden = false;
   }
 
@@ -649,6 +664,12 @@
       valgt = hit.t; maerkat.hidden = false;
       maerkat.replaceChildren(el('strong', hit.t.tekst), el('span', hit.t.note));
     }
+  });
+
+  // Til udforsk.js (søgning, delbare links, stempelkort).
+  Object.assign(window.levende, {
+    stederKlar, steder: () => steder, stoppesteder: () => stoppesteder, visSted, visStop, lukPanel, el, hoved, panel,
+    marker(x, y) { markering = { x, y, til: performance.now() + 5000 }; },
   });
 
   hent(); setInterval(hent, 10000); setInterval(opdaterStatus, 2000);

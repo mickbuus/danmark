@@ -4,10 +4,10 @@
 // - Sider, scripts, stilark og kortdata: fra serveren først, så nye udgaver slår igennem med det samme; lageret
 //   bruges kun, når der ikke er net.
 // - Live-data (/live/) og alt fra andre domæner: røres ikke.
-const UDGAVE = 'levendekort-1';
+const UDGAVE = 'levendekort-2';
 const FLISER = 'levendekort-fliser';
 const MAKS_FLISER = 3000;   // ca. 60-100 MB
-const SKAL = ['/', '/index.html', '/kort.css', '/forside.js', '/danmark.json', '/kort.js', '/live.js', '/trafik.js', '/gl.js',
+const SKAL = ['/', '/index.html', '/kort.css', '/forside.js', '/danmark.json', '/kort.js', '/live.js', '/trafik.js', '/gl.js', '/udforsk.js',
   '/lib/openseadragon.min.js', '/manifest.webmanifest', '/ikoner/ikon-192.png', '/favicon.png'];
 
 self.addEventListener('install', e => {

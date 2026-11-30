@@ -26,18 +26,28 @@
   <h1>Aalborg</h1>
   <p id="vejr"></p>
   <p id="status" aria-live="polite">Henter live-data …</p>
-  <button id="biler" class="kontakt" type="button" aria-pressed="true" hidden>Simulerede biler</button>
+  <div class="soeg">
+    <input id="soeg" type="search" placeholder="Søg sted, gade eller stoppested" aria-label="Søg sted, gade eller stoppested på kortet"
+      autocomplete="off" role="combobox" aria-controls="soegeliste" aria-expanded="false" aria-autocomplete="list">
+    <ul id="soegeliste" role="listbox" aria-label="Søgeresultater" hidden></ul>
+  </div>
+  <div class="knapper">
+    <button id="biler" class="kontakt" type="button" aria-pressed="true" hidden>Simulerede biler</button>
+    <button id="stempler" class="kontakt stempel" type="button" hidden>Stempelkort</button>
+    <button id="del" class="kontakt del" type="button">Del</button>
+  </div>
 </header>
 <div class="zoom">
   <button id="ind" type="button" aria-label="Zoom ind">+</button>
   <button id="ud" type="button" aria-label="Zoom ud">−</button>
 </div>
-<footer class="kilde">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Biler: simuleret på vejnet fra © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> · Seværdigheder: OpenStreetMap og <a href="https://da.wikipedia.org" rel="noopener">Wikipedia</a> · Fly: adsb.lol · Vejr: Open-Meteo</footer>
+<footer class="kilde" tabindex="0" title="Tryk for at se alle kilder">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Biler: simuleret på vejnet fra © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> · Seværdigheder: OpenStreetMap og <a href="https://da.wikipedia.org" rel="noopener">Wikipedia</a> · Fly: adsb.lol · Vejr: Open-Meteo</footer>
 <script src="../lib/openseadragon.min.js"></script>
 <script src="../kort.js"></script>
 <script src="../gl.js"></script>
 <script src="../trafik.js"></script>
 <script src="../live.js"></script>
+<script src="../udforsk.js"></script>
 <script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
 </body>
 </html>

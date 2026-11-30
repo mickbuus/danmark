@@ -18,6 +18,12 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
   OSM). Før blev busser tegnet oven på tagene, hvor en gade ligger skjult bag en husrække.
 - **Seværdigheder** (30/11): 16 steder fra OpenStreetMap (kirker, museer, slottet, rådhuset m.m.) med skilt på
   tag eller tårn; klik viser Wikipedias indledning og et billede med fotograf og licens (`pipeline/steder.py`).
+- **Søgning, delbare links og stempelkort** (30/11, `web/udforsk.js`): søg seværdigheder, stoppesteder og gader;
+  adressen følger visningen (`#x=..&y=..&z=..` eller `#sted=budolfi-kirke`) og kan deles. Stempel, når man står
+  inden for 60 m af en seværdighed (GPS én gang, gemmes kun i browseren). Første skridt mod spillet.
+- **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
+  tegnes med WebGL (`web/gl.js`); kortet med OpenSeadragons canvas-tegner, fordi dens WebGL-tegner hakkede på
+  telefoner (60 mod 6-8 fps målt af brugeren). Afprøvning: `?fps`, `?uden=biler,koeretoejer,skilte,lys,regn,live`.
 - Forsiden er et Danmarkskort, hvor tegnede byer lyser op med deres præcise omfang (`pipeline/danmark.py`).
 - Rettet 30/11: AIS-fart 102,3 knob (betyder "ukendt") fik skibe til at sejle hurtigt mod nord.
 
@@ -97,7 +103,7 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
 4. Større kort: Nørresundby med broerne (ca. 250 celler) og lufthavnen (ca. 350 celler). Venter på
    brugerens valg og på udfaldet af den lokale prøve.
 5. Klik på bygninger (BBR).
-6. Søgning og delbare links.
+6. ~~Søgning og delbare links~~ (færdig)
 7. Ledige p-pladser og bycykler, hvis der findes åbne data (ikke undersøgt).
 
 Idéer fra 30/11 (ikke besluttet):
