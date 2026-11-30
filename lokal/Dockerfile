@@ -6,5 +6,6 @@ RUN pip install --no-cache-dir diffusers==0.31.0 transformers==4.46.3 accelerate
 WORKDIR /app
 COPY lokal/tegn_lokalt.py .
 COPY lokal/proeve/ /ind/
+COPY byer/aalborg/stil.png /stil.png
 ENV HF_HOME=/modeller PYTHONUNBUFFERED=1 PYTORCH_CUDA_ALLOC_CONF=expandable_segments:True
 CMD ["python", "tegn_lokalt.py"]

@@ -1,10 +1,16 @@
 #!/usr/bin/env python3
-"""Prøve: gentegn rå celler med Stable Diffusion XL, låst til fotoets kanter (ControlNet canny).
+"""Prøve: gentegn rå celler med Stable Diffusion XL, låst til fotoets kanter (ControlNet canny) og styret mod
+kortets stil (IP-Adapter med stil.png som forbillede).
 
 Fotoet bruges to gange: som udgangsbillede (så farver og flader følger virkeligheden) og som kanttegning, der
-tvinger modellen til at holde huse, tage og veje præcis på plads. Hver celle tegnes med et par indstillinger,
-så vi kan se, hvor meget frihed modellen skal have. Resultatet lægges i /ud sammen med en sammenligning.
-Første kørsel henter ca. 10 GB modeller til /modeller.
+tvinger modellen til at holde huse, tage og veje præcis på plads. Stilbilledet påvirker kun de lag i modellen,
+der styrer stil (InstantStyle), så modellen tager farver og streg fra det, men ikke dets huse.
+Hver celle tegnes med nogle indstillinger, så vi kan se, hvor meget frihed og stil modellen skal have. Resultatet
+lægges i /ud sammen med en sammenligning: foto | hver indstilling | stilbilledet.
+Første kørsel henter modellerne til /modeller (ca. 10 GB, plus ca. 4 GB til IP-Adapteren).
+
+Miljøvariable: KONTROLNET (model), STIL (sti til stilbillede, tom = uden), CELLER (fx "0_0 1_1"), PROEVE (navn,
+der sættes foran filerne).
 """
 import os, time
 from pathlib import Path
@@ -13,12 +19,19 @@ from PIL import Image
 from diffusers import StableDiffusionXLControlNetImg2ImgPipeline, ControlNetModel, AutoencoderKL
 
 IND, UD = Path(os.environ.get('IND', '/ind')), Path(os.environ.get('UD', '/ud'))
-PROMPT = ("isometric illustrated city map, hand-drawn digital illustration, clean straight building edges, tidy red tile "
-          "roofs and grey slate roofs, simplified facades with rows of windows, lush green rounded trees, light warm-grey "
-          "streets and paving, soft even daylight, gentle short shadows, crisp line work, miniature city game art, highly detailed")
-NEGATIV = "photo, photorealistic, blurry, noise, cars, people, text, labels, watermark, distorted, warped, melted, low quality"
-# (navn, hvor meget der males om 0-1, hvor hårdt kanterne låses)
-INDSTILLINGER = [('forsigtig', 0.45, 0.9), ('fri', 0.65, 0.8)]
+STIL = os.environ.get('STIL', '/stil.png')
+CELLER = os.environ.get('CELLER', '').split()
+PROEVE = os.environ.get('PROEVE', 'stil')
+PROMPT = ("isometric illustrated city map, hand-painted digital illustration, warm terracotta red tile roofs and dark "
+          "slate roofs, cream and white facades with neat rows of windows, light warm-grey streets and paving, lush "
+          "rounded green trees, soft even daylight, gentle short shadows, clean crisp edges, miniature city game art")
+NEGATIV = ("photo, photorealistic, blurry, noise, grain, washed out, desaturated, blue tint, cars, people, text, labels, "
+           "watermark, distorted, warped, melted, smeared, low quality")
+# (navn, hvor meget der males om 0-1, hvor hårdt kanterne låses, hvor stærkt stilbilledet trækker)
+# Stilstyrke som tal: stilbilledet virker i alle lag (stærkt, men kan låne indhold fra stilbilledet).
+# Som 'blok:x': kun i stilblokken (InstantStyle), som ikke låner indhold, men trækker svagere.
+INDSTILLINGER = [('alle06', 0.75, 0.9, 0.6), ('alle08', 0.90, 1.0, 0.8), ('blok15', 0.90, 1.0, 'blok:1.5')]
+if os.environ.get('INDSTILLINGER'): INDSTILLINGER = [tuple(i) for i in __import__('json').loads(os.environ['INDSTILLINGER'])]
 
 assert torch.cuda.is_available(), 'intet grafikkort fundet - kør containeren med --gpus all'
 print('grafikkort:', torch.cuda.get_device_name(0), f'{torch.cuda.get_device_properties(0).total_memory / 2**30:.0f} GB', flush=True)
@@ -36,26 +49,40 @@ print('kontrolnet:', KONTROLNET, flush=True)
 controlnet = hent(ControlNetModel, KONTROLNET)
 vae = AutoencoderKL.from_pretrained('madebyollin/sdxl-vae-fp16-fix', torch_dtype=torch.float16)
 pipe = hent(StableDiffusionXLControlNetImg2ImgPipeline, 'stabilityai/stable-diffusion-xl-base-1.0', controlnet=controlnet, vae=vae)
+stil = None
+if STIL and Path(STIL).exists():
+    pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter_sdxl.bin')
+    stil = Image.open(STIL).convert('RGB')
+    print('stilbillede:', STIL, flush=True)
 pipe.enable_model_cpu_offload()      # holder kun den del af modellen på kortet, der er i brug (nødvendigt med 8 GB)
 pipe.enable_vae_tiling()
 pipe.set_progress_bar_config(disable=True)
 
 UD.mkdir(parents=True, exist_ok=True)
-for fil in sorted(IND.glob('*.jpg')) + sorted(IND.glob('*.png')):
+filer = sorted(IND.glob('*.jpg')) + sorted(IND.glob('*.png'))
+if CELLER: filer = [f for f in filer if f.stem in CELLER]
+for fil in filer:
     bgr = cv2.imread(str(fil))
     foto = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
     graa = cv2.GaussianBlur(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (0, 0), 1.2)
     kanter = cv2.Canny(graa, 60, 150)
     kantbillede = Image.fromarray(np.dstack([kanter] * 3))
     raekke = [bgr]
-    for navn, styrke, laas in INDSTILLINGER:
+    for navn, styrke, laas, stilstyrke in INDSTILLINGER:
         t = time.time()
+        ekstra = {}
+        if stil is not None:
+            # InstantStyle: kun den blok i UNet'en, der bærer stil, får stilbilledet at se.
+            if isinstance(stilstyrke, str): pipe.set_ip_adapter_scale({'up': {'block_0': [0.0, float(stilstyrke.split(':')[1]), 0.0]}})
+            else: pipe.set_ip_adapter_scale(stilstyrke)
+            ekstra['ip_adapter_image'] = stil
         ud = pipe(prompt=PROMPT, negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
                   controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=6.0,
-                  generator=torch.Generator('cpu').manual_seed(7)).images[0]
+                  generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
-        cv2.imwrite(str(UD / f'{fil.stem}_{navn}.png'), ud_bgr)
+        cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}.png'), ud_bgr)
         raekke.append(ud_bgr)
         print(f'{fil.stem} {navn}: {time.time() - t:.0f} s, topforbrug {torch.cuda.max_memory_allocated() / 2**30:.1f} GB', flush=True)
-    cv2.imwrite(str(UD / f'sammenlign_{fil.stem}.jpg'), np.hstack(raekke), [cv2.IMWRITE_JPEG_QUALITY, 88])
-print(f'Færdig. Se {UD}/sammenlign_*.jpg (foto | forsigtig | fri).')
+    if stil is not None: raekke.append(cv2.cvtColor(np.array(stil.resize(foto.size)), cv2.COLOR_RGB2BGR))
+    cv2.imwrite(str(UD / f'sammenlign_{PROEVE}_{fil.stem}.jpg'), np.hstack(raekke), [cv2.IMWRITE_JPEG_QUALITY, 88])
+print(f'Færdig. Se {UD}/sammenlign_{PROEVE}_*.jpg (foto | ' + ' | '.join(i[0] for i in INDSTILLINGER) + (' | stil)' if stil else ')'))
