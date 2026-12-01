@@ -22,6 +22,9 @@ IND, UD = Path(os.environ.get('IND', '/ind')), Path(os.environ.get('UD', '/ud'))
 STIL = os.environ.get('STIL', '/stil.png')
 CELLER = os.environ.get('CELLER', '').split()
 PROEVE = os.environ.get('PROEVE', 'stil')
+LORA = os.environ.get('LORA', '')                       # sti til en .safetensors med kortets stil (lokal/traen_lora.sh)
+LORA_VAEGT = float(os.environ.get('LORA_VAEGT', '1.0'))
+TRIGGER = os.environ.get('TRIGGER', '')                 # ord, LoRA'en er trænet med, sættes foran prompten
 PROMPT = ("isometric illustrated city map, hand-painted digital illustration, terracotta red tile roofs and dark grey "
           "slate roofs, cream and white facades with neat rows of windows, light warm-grey streets and paving, rounded "
           "trees only in parks and along streets, soft even daylight, gentle short shadows, clean crisp edges, finely "
@@ -56,7 +59,17 @@ if STIL and Path(STIL).exists():
     pipe.load_ip_adapter('h94/IP-Adapter', subfolder='sdxl_models', weight_name='ip-adapter_sdxl.bin')
     stil = Image.open(STIL).convert('RGB')
     print('stilbillede:', STIL, flush=True)
-pipe.enable_model_cpu_offload()      # holder kun den del af modellen på kortet, der er i brug (nødvendigt med 8 GB)
+if LORA:
+    pipe.load_lora_weights(str(Path(LORA).parent), weight_name=Path(LORA).name, adapter_name='stil')
+    pipe.set_adapters(['stil'], adapter_weights=[LORA_VAEGT])
+    print('lora:', LORA, LORA_VAEGT, flush=True)
+# CPU-offload holder kun den del af modellen på kortet, der er i brug. Nødvendigt med 8 GB, men gør det langsomt.
+# Med 12 GB eller mere ligger hele modellen på kortet. OFFLOAD=1/0 tvinger det ene eller det andet.
+hukommelse = torch.cuda.get_device_properties(0).total_memory / 2**30
+offload = os.environ.get('OFFLOAD', '1' if hukommelse < 12 else '0') == '1'
+if offload: pipe.enable_model_cpu_offload()
+else: pipe.to('cuda')
+print('cpu-offload:', 'til' if offload else 'fra', flush=True)
 pipe.enable_vae_tiling()
 pipe.set_progress_bar_config(disable=True)
 
@@ -89,13 +102,17 @@ for fil in filer:
             if isinstance(stilstyrke, str): pipe.set_ip_adapter_scale({'up': {'block_0': [0.0, float(stilstyrke.split(':')[1]), 0.0]}})
             else: pipe.set_ip_adapter_scale(stilstyrke)
             ekstra['ip_adapter_image'] = stil
-        ud = pipe(prompt=PROMPT, negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
+        ud = pipe(prompt=(TRIGGER + ', ' if TRIGGER else '') + PROMPT,negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
                   controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=vejledning,
                   generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
         cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}.png'), ud_bgr)
         raekke.append(ud_bgr)
         print(f'{fil.stem} {navn}: {time.time() - t:.0f} s, topforbrug {torch.cuda.max_memory_allocated() / 2**30:.1f} GB', flush=True)
-    if stil is not None: raekke.append(cv2.cvtColor(np.array(stil.resize(foto.size)), cv2.COLOR_RGB2BGR))
+    if stil is not None and not os.environ.get('UDEN_STIL_I_SAMMENLIGNING'):
+        raekke.append(cv2.cvtColor(np.array(stil.resize(foto.size)), cv2.COLOR_RGB2BGR))
+    # OpenAI-tegningen af samme udsnit, hvis den er lagt i FACIT-mappen som <celle>.png
+    facit = Path(os.environ.get('FACIT', '/facit')) / f'{fil.stem}.png'
+    if facit.exists(): raekke.append(cv2.resize(cv2.imread(str(facit)), (bgr.shape[1], bgr.shape[0])))
     cv2.imwrite(str(UD / f'sammenlign_{PROEVE}_{fil.stem}.jpg'), np.hstack(raekke), [cv2.IMWRITE_JPEG_QUALITY, 88])
 print(f'Færdig. Se {UD}/sammenlign_{PROEVE}_*.jpg (foto | ' + ' | '.join(i[0] for i in INDSTILLINGER) + (' | stil)' if stil else ')'))

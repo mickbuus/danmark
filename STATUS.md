@@ -84,6 +84,20 @@ RTX 4080 Super med 16 GB, ca. 6-10 gange hurtigere end serverens kort. Plan:
 
 Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre varme og støj.
 
+**Kørt 1/12 på pc'en** (trin 1-3):
+- Fuld ControlNet uden CPU-offload (slås nu selv fra ved 12 GB eller mere, `OFFLOAD=1/0` tvinger): **9 s pr. celle**
+  (13,6 GB med IP-Adapter, 9,7 GB uden). Med IP-Adapter og 3_4 som reference: varmere, men træer er klatter, og
+  græs bliver til grå flader.
+- LoRA trænet med kohya sd-scripts v0.9.1 (`lokal/lora/`, kun UNet, rang 32, 1.600 skridt, 28 min. på 4080 Super;
+  triggerord `lvkstil`). Filer i `out/lora/` (ikke i git). Afprøvning: `bash lokal/proev_lora.sh out/lora/kortstil.safetensors`.
+- **Resultat:** LoRA'en (uden IP-Adapter) gør en stor forskel: runde, tegnede træer, grønne plæner, rene flader,
+  ingen opdigtede klodser, og husene står stadig præcist. Mangler mod OpenAI: blødere og mindre mættet, stier og
+  pladser bliver mørkegrå asfalt, fotoets parkerede biler bliver stående. Epoke 4 og 10 er næsten ens.
+- Oversigt: `out/lokal/oversigt.jpg` (foto | før LoRA | med LoRA, 95 % | OpenAI). OpenAI-udsnittet er fundet ved at
+  lægge fotoet på kortet og passer kun omtrent.
+- Næste skridt at prøve: LoRA-vægt 1,2-1,5, kortere beskrivelse i prompten, negativ prompt mod biler og asfalt,
+  evt. træning med beskrivelser pr. celle eller højere rang.
+
 
 ## Kendte fejl i kortet
 
