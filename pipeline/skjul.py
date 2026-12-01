@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Maske over det, husene dækker på kortet: web/<by>/skjul.png, og over tagene alene: web/<by>/tage.png.
+"""Maske over det, husene dækker på kortet: web/<by>/skjul.png.
 
 Kortet er set skråt fra syd, så et hus skjuler jorden lige nord for sig (ved 45° lige så langt, som huset er højt).
 Gader mellem høje husrækker kan derfor slet ikke ses på kortet. Busser, tog og biler skal heller ikke ses dér:
@@ -81,8 +81,6 @@ def ringe(e):
 W, H = math.ceil(k['bredde'] * SKALA), math.ceil(k['hoejde'] * SKALA)
 maske = Image.new('L', (W, H), 0)
 tegn = ImageDraw.Draw(maske)
-tag = Image.new('L', (W, H), 0)            # kun tagene: fra tagfoden til toppen (til sne, og så vinduer kun søges på facader)
-tegnTag = ImageDraw.Draw(tag)
 antal = 0
 for e in hent()['elements']:
     fod, h = hoejde(e.get('tags', {}))
@@ -97,13 +95,8 @@ for e in hent()['elements']:
         tegn.polygon(flyt(lav), fill=255); tegn.polygon(flyt(hoej), fill=255)
         a, b = flyt(lav), flyt(hoej)
         for i in range(len(pkt) - 1): tegn.polygon([a[i], a[i + 1], b[i + 1], b[i]], fill=255)
-        c = flyt(max(fod, NEDERST) * loeft)
-        tegnTag.polygon(b, fill=255)
-        for i in range(len(pkt) - 1): tegnTag.polygon([c[i], c[i + 1], b[i + 1], b[i]], fill=255)
         antal += 1
 
 ud = Image.new('LA', (W, H), 0); ud.putalpha(maske)
 ud.save(mappe / 'skjul.png', optimize=True)
-ud = Image.new('LA', (W, H), 0); ud.putalpha(tag)
-ud.save(mappe / 'tage.png', optimize=True)
 print(f'{antal} huse -> {mappe / "skjul.png"} ({W} x {H}, {(mappe / "skjul.png").stat().st_size // 1024} kB)')
