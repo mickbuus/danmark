@@ -123,6 +123,13 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
   flader, biler væk. Fejl: et grønt tag (Aalborg 6_3) bliver terrakotta. Cellen "10,11" ramte vand, ikke broen.
 - Pipeline: `raa.py --kun` tager nu flere celler; `fliser.py --maal` lægger fliser uden for `web/`; `faelles.py`
   tillader op til 3 px fejl i den lineære omregning (Nørresundby rammer 1,9 px = 20 cm) med en advarsel.
+- **Farve-ControlNet** (`FARVE_CN=xinsir/controlnet-tile-sdxl-1.0`, vægt 0,5, sløret foto) ved siden af canny, og
+  100 % ommaling: tydeligt bedre. Fyldige, skarpe træer; træer på pladser er grønne (før hvide); rækkehuse i tæt by
+  beholder røde tage. Ca. 12 s pr. celle, 12,3 GB. Grønne tage bliver stadig sandfarvede.
+  Oversigter: `out/lokal/sammenlign_farve0.5_*.jpg`, `out/lokal/udenfor/oversigt_farve.jpg`.
+  Stadig tydeligt fra OpenAI (færre detaljer), så Aalborg midtby tegnes ikke om.
+- **Nørresundby tegnes** med den opsætning: `lokal/tegn_by.sh noerresundby` (tegner `out/<by>/raa` til
+  `out/<by>/tegnet`, kan genoptages). Rå celler hentet (252, 47 skråfotos); vandmasken fanger fjorden og begge broer.
 
 
 ## Kendte fejl i kortet

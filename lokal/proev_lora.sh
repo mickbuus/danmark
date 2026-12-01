@@ -18,5 +18,5 @@ MSYS_NO_PATHCONV=1 docker run --rm --gpus all -v levendekort-modeller:/modeller 
   -e UDGLAT="${UDGLAT-6,18}" -e FJERN_BILER="${FJERN_BILER-1}" -e MIN_KANT="${MIN_KANT:-40}" \
   -e LORA_VAEGT="${LORA_VAEGT:-1.3}" -e TRIGGER="${TRIGGER:-lvkstil}" -e PROEVE="$NAVN" -e CELLER="${CELLER:-}" \
   ${BESKRIVELSER:+-v "$ROD/$BESKRIVELSER:/beskrivelser:ro"} \
-  -e PROMPT -e FORFIN -e INDSTILLINGER="${INDSTILLINGER:-[[\"p90\",0.90,0.85,0]]}" \
+  -e PROMPT -e FORFIN -e FARVE_CN -e FARVE_VAEGT -e FARVE_SLOER -e INDSTILLINGER="${INDSTILLINGER:-[[\"p90\",0.90,0.85,0]]}" \
   levendekort-lokal

@@ -53,6 +53,15 @@ def hent(klasse, navn, **kw):
 KONTROLNET = os.environ.get('KONTROLNET', 'diffusers/controlnet-canny-sdxl-1.0-small')
 print('kontrolnet:', KONTROLNET, flush=True)
 controlnet = hent(ControlNetModel, KONTROLNET)
+# FARVE_CN (fx xinsir/controlnet-tile-sdxl-1.0): en ekstra ControlNet, der får et sløret foto at se og holder
+# fotoets farver og flader. Så kan modellen tegne mere frit (høj ommaling) uden at græs bliver til sand.
+# FARVE_VAEGT: hvor hårdt farverne låses; FARVE_SLOER: hvor meget fotoet sløres (pixels, gaussisk sigma).
+FARVE_CN = os.environ.get('FARVE_CN', '')
+FARVE_VAEGT = float(os.environ.get('FARVE_VAEGT', '0.5'))
+FARVE_SLOER = float(os.environ.get('FARVE_SLOER', '6'))
+if FARVE_CN:
+    print('farve-kontrolnet:', FARVE_CN, FARVE_VAEGT, FARVE_SLOER, flush=True)
+    controlnet = [controlnet, hent(ControlNetModel, FARVE_CN)]
 vae = AutoencoderKL.from_pretrained('madebyollin/sdxl-vae-fp16-fix', torch_dtype=torch.float16)
 pipe = hent(StableDiffusionXLControlNetImg2ImgPipeline, 'stabilityai/stable-diffusion-xl-base-1.0', controlnet=controlnet, vae=vae)
 stil = None
@@ -77,7 +86,15 @@ pipe.set_progress_bar_config(disable=True)
 UD.mkdir(parents=True, exist_ok=True)
 filer = sorted(IND.glob('*.jpg')) + sorted(IND.glob('*.png'))
 if CELLER: filer = [f for f in filer if f.stem in CELLER]
-for fil in filer:
+# TEGN_TIL=<mappe>: tegn til kortet i stedet for en prøve. Første indstilling bruges, cellen gemmes som
+# <mappe>/<celle>.png (samme navne som pipeline/tegn.py), færdige celler springes over, ingen sammenligning.
+TEGN_TIL = Path(os.environ['TEGN_TIL']) if os.environ.get('TEGN_TIL') else None
+if TEGN_TIL:
+    TEGN_TIL.mkdir(parents=True, exist_ok=True)
+    INDSTILLINGER = INDSTILLINGER[:1]
+    filer = [f for f in filer if not (TEGN_TIL / f'{f.stem}.png').exists()]
+    print(f'{len(filer)} celler mangler at blive tegnet', flush=True)
+for nr, fil in enumerate(filer, 1):
     bgr = cv2.imread(str(fil))
     original = bgr
     # FJERN_BILER=1: mal fotoets køretøjer ud (biler.py), før kanter og udgangsbillede laves
@@ -119,10 +136,19 @@ for fil in filer:
         beskrivelse = Path(os.environ.get('BESKRIVELSER', '/beskrivelser')) / f'{fil.stem}.txt'
         tekst = beskrivelse.read_text(encoding='utf-8') + ', ' + PROMPT if beskrivelse.exists() else \
             (TRIGGER + ', ' if TRIGGER else '') + PROMPT
-        ud = pipe(prompt=tekst,negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
-                  controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=vejledning,
+        styring, laase = kantbillede, laas
+        if FARVE_CN:
+            sloeret = cv2.GaussianBlur(cv2.cvtColor(np.array(foto), cv2.COLOR_RGB2BGR), (0, 0), FARVE_SLOER)
+            styring = [kantbillede, Image.fromarray(cv2.cvtColor(sloeret, cv2.COLOR_BGR2RGB))]
+            laase = [laas, FARVE_VAEGT]
+        ud = pipe(prompt=tekst,negative_prompt=NEGATIV, image=foto, control_image=styring, strength=styrke,
+                  controlnet_conditioning_scale=laase, num_inference_steps=30, guidance_scale=vejledning,
                   generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
+        if TEGN_TIL:
+            cv2.imwrite(str(TEGN_TIL / f'{fil.stem}.png'), ud_bgr)
+            print(f'{nr}/{len(filer)} {fil.stem}: {time.time() - t:.0f} s', flush=True)
+            break
         cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}.png'), ud_bgr)
         raekke.append(ud_bgr)
         # FORFIN='skala,styrke[,kantlås]' (fx 1.5,0.3): forfinende omgang. Tegningen skaleres op og males let om
@@ -142,6 +168,7 @@ for fil in filer:
             raekke.append(fin_bgr)
             print(f'{fil.stem} {navn} forfinet ({n} px): {time.time() - t:.0f} s', flush=True)
         print(f'{fil.stem} {navn}: {time.time() - t:.0f} s, topforbrug {torch.cuda.max_memory_allocated() / 2**30:.1f} GB', flush=True)
+    if TEGN_TIL: continue
     if stil is not None and not os.environ.get('UDEN_STIL_I_SAMMENLIGNING'):
         raekke.append(cv2.cvtColor(np.array(stil.resize(foto.size)), cv2.COLOR_RGB2BGR))
     # OpenAI-tegningen af samme udsnit, hvis den er lagt i FACIT-mappen som <celle>.png
