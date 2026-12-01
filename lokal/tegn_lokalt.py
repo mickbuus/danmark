@@ -89,7 +89,12 @@ for fil in filer:
         groen = cv2.morphologyEx(groen, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
         kanter[cv2.dilate(groen, np.ones((7, 7), np.uint8)) > 0] = 0
     n, etiket, stat, _ = cv2.connectedComponentsWithStats(kanter, connectivity=8)
-    kanter[np.isin(etiket, np.where(stat[:, cv2.CC_STAT_AREA] < 40)[0])] = 0
+    kanter[np.isin(etiket, np.where(stat[:, cv2.CC_STAT_AREA] < int(os.environ.get('MIN_KANT', 40)))[0])] = 0
+    # UDGLAT=1 (eller 'rumlig,farve', standard 12,28): udgangsbilledet glattes (mean shift), så flader beholder fotoets farve (græs forbliver grønt),
+    # mens smådetaljer som biler forsvinder. Så kan der males mindre om, og stilen kommer fra LoRA'en.
+    if os.environ.get('UDGLAT'):
+        sp, sr = (float(x) for x in (os.environ['UDGLAT'].split(',') if ',' in os.environ['UDGLAT'] else (12, 28)))
+        foto = Image.fromarray(cv2.cvtColor(cv2.pyrMeanShiftFiltering(bgr, sp, sr, maxLevel=2), cv2.COLOR_BGR2RGB))
     if os.environ.get('GEM_KANTER'): cv2.imwrite(str(UD / f'kanter_{fil.stem}.png'), kanter)
     kantbillede = Image.fromarray(np.dstack([kanter] * 3))
     raekke = [bgr]

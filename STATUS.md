@@ -93,10 +93,19 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
 - **Resultat:** LoRA'en (uden IP-Adapter) gør en stor forskel: runde, tegnede træer, grønne plæner, rene flader,
   ingen opdigtede klodser, og husene står stadig præcist. Mangler mod OpenAI: blødere og mindre mættet, stier og
   pladser bliver mørkegrå asfalt, fotoets parkerede biler bliver stående. Epoke 4 og 10 er næsten ens.
-- Oversigt: `out/lokal/oversigt.jpg` (foto | før LoRA | med LoRA, 95 % | OpenAI). OpenAI-udsnittet er fundet ved at
-  lægge fotoet på kortet og passer kun omtrent.
-- Næste skridt at prøve: LoRA-vægt 1,2-1,5, kortere beskrivelse i prompten, negativ prompt mod biler og asfalt,
-  evt. træning med beskrivelser pr. celle eller højere rang.
+- Justeret 1/12: LoRA-vægt 1,3 er bedst (1,6 laver sand af græs). Ved 95-100 % ommaling mister modellen fotoets
+  farver (græsplæner bliver til sand). Løsning: `UDGLAT=6,18` glatter fotoet (mean shift), før det males om, så
+  flader beholder farven, og der males 90 % om med kantlås 0,85. **Bedste indstilling indtil nu:**
+  `LORA_VAEGT=1.3 UDGLAT=6,18 INDSTILLINGER='[["p90",0.90,0.85,0]]' bash lokal/proev_lora.sh out/lora/kortstil.safetensors`
+  Grønne plæner, skarpe tegnede træer og tage, slottet præcist. Kraftigere udglatning (12,28) fjerner træer;
+  `MIN_KANT=150` (færre kanter) får modellen til at digte et hus i parken.
+- Tilbage: fotoets biler bliver til hvide klatter på p-pladser, store træer i parker bliver nogle steder til
+  plæne, træer på pladser bliver hvide buske. Mindre mættet og detaljeret end OpenAI.
+- Oversigt: `out/lokal/oversigt.jpg` (foto | før LoRA | første LoRA-forsøg | bedste | OpenAI). OpenAI-udsnittet er
+  fundet ved at lægge fotoet på kortet og passer kun omtrent.
+- Næste skridt: fjern biler i fotoet før tegning (fx inpainting af små lyse/mørke klatter på asfalt), træn
+  LoRA'en igen med beskrivelser pr. celle (træer, plæne, plads, p-plads) og evt. rang 64, prøv på celler uden
+  for prøveudsnittet.
 
 
 ## Kendte fejl i kortet
