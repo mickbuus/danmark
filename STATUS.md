@@ -108,7 +108,13 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
 5. ~~Klik på bygninger (BBR)~~ (fravalgt 30/11: tørt indhold, rammer skævt på det skrå kort; evt. senere en let
    udgave med navngivne bygninger fra OpenStreetMap)
 6. ~~Søgning og delbare links~~ (færdig)
-7. Ledige p-pladser og bycykler, hvis der findes åbne data (ikke undersøgt).
+7. Begivenheder, ledige p-pladser og bycykler: undersøgt 1/12, **venter på Aalborg Kommune**.
+   - Bycykler: Donkey Republic har et åbent GBFS-feed for Aalborg (CC0), men det er tomt (0 stationer, 0 cykler).
+   - Ledige p-pladser: ingen åbne data; kommunen henviser til appen "Papp parkering", APCOA har kun sin egen app.
+   - Begivenheder: Aalborg Bibliotekernes åbne API (`/api/v1/events`) dækker kun bibliotekerne (på kortet kun
+     Hovedbiblioteket). Kalenderen på aalborg.dk bruger et internt, udokumenteret API (`/api/citi/events`); brug
+     det ikke uden aftale.
+   - Næste skridt: bed Aalborg Kommune om kalenderen som åbent feed og om belægningen i de kommunale p-huse.
 
 Idéer fra 30/11 (ikke besluttet):
 - **Spil:** login, XP og stempelkort ved seværdigheder (GPS tjekkes én gang på telefonen, gemmes ikke), opgaver og
