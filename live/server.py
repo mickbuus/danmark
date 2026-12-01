@@ -171,6 +171,7 @@ async def vejr_loekke(app):
     felter = 'temperature_2m,precipitation,rain,snowfall,snow_depth,cloud_cover,wind_speed_10m,wind_direction_10m,weather_code'
     test = os.environ.get('LIVE_VEJR_TEST')        # kun til test: fast vejr som JSON
     while True:
+        fejlede = False
         for by, k in kort.items():
             if test:
                 vejr[by] = {**json.loads(test), 't': time.time()}; continue
@@ -179,6 +180,7 @@ async def vejr_loekke(app):
                         'latitude': f'{k.center[1]:.3f}', 'longitude': f'{k.center[0]:.3f}', 'current': felter,
                         'wind_speed_unit': 'ms', 'timezone': 'Europe/Copenhagen'}) as r:
                     d = await r.json(content_type=None)
+                if 'current' not in d: raise ValueError(f"svar uden 'current': {str(d.get('reason') or d)[:150]}")
                 c = d['current']
                 vejr[by] = {'temp': round(c['temperature_2m']), 'nedboer': round(c.get('precipitation') or 0, 2),   # mm på 15 minutter
                             'sne': (c.get('snowfall') or 0) > 0, 'skyer': round(c.get('cloud_cover') or 0),
@@ -186,8 +188,8 @@ async def vejr_loekke(app):
                             'vind': round(c.get('wind_speed_10m') or 0), 'vindretning': round(c.get('wind_direction_10m') or 0),
                             'kode': c.get('weather_code'), 't': time.time()}
             except Exception as fejl:
-                log.warning('vejr: %s', str(fejl)[:200])
-        await asyncio.sleep(600)
+                log.warning('vejr: %s', str(fejl)[:200]); fejlede = True
+        await asyncio.sleep(60 if fejlede else 600)   # prøv hurtigt igen efter en fejl, så vejret ikke forsvinder i 10 min.
 
 
 # ---------- Skibe ----------
