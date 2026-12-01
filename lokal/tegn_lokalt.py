@@ -32,6 +32,7 @@ PROMPT = ("isometric illustrated city map, hand-painted digital illustration, te
 NEGATIV = ("photo, photorealistic, blurry, noise, grain, washed out, desaturated, blue tint, green roof, rooftop garden, "
            "grass on roofs, moss, cars, parked cars, vehicles, people, text, labels, watermark, 3d render, cgi, glossy, "
            "plastic, distorted, warped, melted, smeared, low quality")
+PROMPT = os.environ.get('PROMPT') or PROMPT
 # (navn, hvor meget der males om 0-1, hvor hårdt kanterne låses, hvor stærkt stilbilledet trækker[, guidance])
 # Stilstyrke som tal: stilbilledet virker i alle lag (stærkt, men kan låne indhold fra stilbilledet).
 # Som 'blok:x': kun i stilblokken (InstantStyle), som ikke låner indhold, men trækker svagere.
@@ -78,6 +79,12 @@ filer = sorted(IND.glob('*.jpg')) + sorted(IND.glob('*.png'))
 if CELLER: filer = [f for f in filer if f.stem in CELLER]
 for fil in filer:
     bgr = cv2.imread(str(fil))
+    original = bgr
+    # FJERN_BILER=1: mal fotoets køretøjer ud (biler.py), før kanter og udgangsbillede laves
+    if os.environ.get('FJERN_BILER'):
+        import biler
+        bgr, bilmaske = biler.fjern(bgr)
+        print(f'{fil.stem}: {cv2.connectedComponents(bilmaske)[0] - 1} køretøjer malet ud', flush=True)
     foto = Image.fromarray(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB))
     graa = cv2.GaussianBlur(cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY), (0, 0), 1.2)
     kanter = cv2.Canny(graa, 60, 150)
@@ -97,7 +104,7 @@ for fil in filer:
         foto = Image.fromarray(cv2.cvtColor(cv2.pyrMeanShiftFiltering(bgr, sp, sr, maxLevel=2), cv2.COLOR_BGR2RGB))
     if os.environ.get('GEM_KANTER'): cv2.imwrite(str(UD / f'kanter_{fil.stem}.png'), kanter)
     kantbillede = Image.fromarray(np.dstack([kanter] * 3))
-    raekke = [bgr]
+    raekke = [original]
     for navn, styrke, laas, stilstyrke, *rest in INDSTILLINGER:
         vejledning = rest[0] if rest else 6.0
         t = time.time()
@@ -107,7 +114,12 @@ for fil in filer:
             if isinstance(stilstyrke, str): pipe.set_ip_adapter_scale({'up': {'block_0': [0.0, float(stilstyrke.split(':')[1]), 0.0]}})
             else: pipe.set_ip_adapter_scale(stilstyrke)
             ekstra['ip_adapter_image'] = stil
-        ud = pipe(prompt=(TRIGGER + ', ' if TRIGGER else '') + PROMPT,negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
+        # BESKRIVELSER: mappe med <celle>.txt fra beskriv.py (kørt på fotoet). Med en LoRA trænet på beskrivelser
+        # passer prompten så til det, cellen indeholder; den faste PROMPT lægges bagefter som stilbeskrivelse.
+        beskrivelse = Path(os.environ.get('BESKRIVELSER', '/beskrivelser')) / f'{fil.stem}.txt'
+        tekst = beskrivelse.read_text(encoding='utf-8') + ', ' + PROMPT if beskrivelse.exists() else \
+            (TRIGGER + ', ' if TRIGGER else '') + PROMPT
+        ud = pipe(prompt=tekst,negative_prompt=NEGATIV, image=foto, control_image=kantbillede, strength=styrke,
                   controlnet_conditioning_scale=laas, num_inference_steps=30, guidance_scale=vejledning,
                   generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)

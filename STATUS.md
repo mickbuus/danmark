@@ -103,9 +103,17 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
   plæne, træer på pladser bliver hvide buske. Mindre mættet og detaljeret end OpenAI.
 - Oversigt: `out/lokal/oversigt.jpg` (foto | før LoRA | første LoRA-forsøg | bedste | OpenAI). OpenAI-udsnittet er
   fundet ved at lægge fotoet på kortet og passer kun omtrent.
-- Næste skridt: fjern biler i fotoet før tegning (fx inpainting af små lyse/mørke klatter på asfalt), træn
-  LoRA'en igen med beskrivelser pr. celle (træer, plæne, plads, p-plads) og evt. rang 64, prøv på celler uden
-  for prøveudsnittet.
+- **Biler fjernet** (1/12, `lokal/biler.py`, `FJERN_BILER=1`, nu standard i `proev_lora.sh`): YOLO11x finder
+  7-21 køretøjer pr. celle, og de males ud med OpenCV-inpainting, før cellen tegnes. P-pladserne er nu tomme, men
+  deres striber forsvinder også.
+- **LoRA 2 med en beskrivelse pr. celle** (`lokal/beskriv.py`: BLIP-sætning plus ord ud fra farverne; Florence-2
+  blev fravalgt, fordi den kræver at køre fremmed kode fra Hugging Face). Filer i `out/lora2/`. Resultatet er næsten
+  det samme som LoRA 1, med eller uden beskrivelse i prompten (`out/lokal/oversigt2.jpg`). Ved 90 % ommaling er
+  det fotoet og kanterne, der bestemmer billedet; LoRA'ens træning er ikke længere flaskehalsen.
+- Tilbage mod OpenAI: fladere og mindre detaljeret (ingen p-pladsstriber, få detaljer på flade tage), træer på
+  pladser bliver hvide buske. Idéer: en ekstra forfinende omgang (fx 2x opskalering og 30 % ommaling med LoRA'en),
+  højere LoRA-rang, eller at lade modellen tegne mere frit (95-100 %) med farvestyring fra fotoet (fx en
+  ControlNet for farver/segmentering ved siden af canny). Prøv også på celler uden for prøveudsnittet.
 
 
 ## Kendte fejl i kortet
