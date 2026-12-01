@@ -13,7 +13,7 @@ window.levende = window.levende || {};
   // og laget lægges oven på kortet.
   const lag = document.createElement('canvas'), lagCtx = lag.getContext('2d');
   // Med WebGL tegnes køretøjerne på et lærred for sig under 2D-lærredet (gl.js); ellers på 2D-laget ovenfor.
-  // Afprøvning på telefonen: ?fps viser billeder pr. sekund; ?uden=biler,koeretoejer,skilte,lys,regn,live slår dele fra.
+  // Afprøvning på telefonen: ?fps viser billeder pr. sekund; ?uden=biler,koeretoejer,skilte,lys,regn,sne,live slår dele fra.
   const adr = new URLSearchParams(location.search), UDEN = new Set((adr.get('uden') || '').split(',').filter(Boolean));
   let lysVaerdi = null;
   if (adr.has('fps')) {
@@ -86,47 +86,6 @@ window.levende = window.levende || {};
   });
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
   hentStop(); setInterval(hentStop, 30 * 60 * 1000);
-  // Vinduer fundet i tegningen (pipeline/vinduer.py): om aftenen tændes en del af dem. Hvert vindue får sin egen
-  // tærskel, så lysene tænder og slukker et for et, efterhånden som aftenen går.
-  let vinduer = null;
-  fetch('vinduer.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(v => {
-    if (!v) return;
-    vinduer = { d: v, taerskel: Float32Array.from({ length: v.length / 4 }, (_, i) => ((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1) % 1) };
-  }).catch(() => {});
-  const timeKl = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
-  function andelTaendt(tid) {   // andel af vinduerne med lys, time for time (lokal tid)
-    const [h, m] = timeKl.format(new Date(tid * 1000)).split(':').map(Number), t = h + m / 60;
-    const kurve = [[0, .12], [2, .06], [5, .05], [6.5, .22], [8.5, .15], [15, .25], [17, .42], [21, .45], [23, .25], [24, .12]];
-    for (let i = 1; i < kurve.length; i++) if (t <= kurve[i][0]) { const [a, fa] = kurve[i - 1], [b, fb] = kurve[i]; return fa + (fb - fa) * (t - a) / (b - a); }
-    return .12;
-  }
-  function tegnVinduer(skala, nat, nu, w, h) {
-    if (!vinduer || nat < .3) return;
-    const andel = andelTaendt(nu), styrke = Math.min((nat - .3) / .4, 1), d = vinduer.d, k = Math.max(skala, .35);
-    const ho = tilSkaerm(0, 0), sk = skala;
-    ctx.save();
-    for (const [farve, glans] of [['rgb(255 196 92 / ' + (.28 * styrke) + ')', 1.9], ['rgb(255 226 150 / ' + (.95 * styrke) + ')', 1]]) {
-      ctx.fillStyle = farve; ctx.beginPath();
-      for (let i = 0, j = 0; i < d.length; i += 4, j++) {
-        if (vinduer.taerskel[j] > andel) continue;
-        const x = ho.x + d[i] * sk, y = ho.y + d[i + 1] * sk;
-        if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue;
-        const bw = Math.max(d[i + 2] * k * glans, 1.4), bh = Math.max(d[i + 3] * k * glans, 1.4);
-        ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
-      }
-      ctx.fill();
-    }
-    // et par vinduer med blåt fjernsynslys
-    ctx.fillStyle = `rgb(170 200 255 / ${.85 * styrke})`; ctx.beginPath();
-    for (let i = 0, j = 0; i < d.length; i += 4, j++) {
-      if (j % 9 || vinduer.taerskel[j] > andel * .5) continue;
-      const x = ho.x + d[i] * sk, y = ho.y + d[i + 1] * sk;
-      if (x < -10 || y < -10 || x > w + 10 || y > h + 10) continue;
-      const bw = Math.max(d[i + 2] * k, 1.4), bh = Math.max(d[i + 3] * k, 1.4); ctx.rect(x - bw / 2, y - bh / 2, bw, bh);
-    }
-    ctx.fill(); ctx.restore();
-  }
-
   // Sne på tagene (pipeline/sne.py finder tagene i tegningen), når der ligger sne, eller det sner og fryser. ?sne viser den altid.
   let sneLag = null, sneNat = null;   // hvid om dagen, blågrå om aftenen (sne lyser ikke selv)
   const sneBillede = new Image();
@@ -498,7 +457,6 @@ window.levende = window.levende || {};
       const synlig = p => p.x > -80 && p.y > -80 && p.x < w + 80 && p.y < h + 80;
 
       if (!UDEN.has('sne')) tegnSne(w, h, nat);
-      if (!UDEN.has('vinduer')) tegnVinduer(skala, nat, nu, w, h);
       // Stoppesteder: små skilte, når der er zoomet nok ind til at skelne dem.
       if (skala >= 0.1) {
         for (const s of stoppesteder) {

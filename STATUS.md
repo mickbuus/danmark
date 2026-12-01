@@ -21,10 +21,10 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 - **Søgning, delbare links og stempelkort** (30/11, `web/udforsk.js`): søg seværdigheder, stoppesteder og gader;
   adressen følger visningen (`#x=..&y=..&z=..` eller `#sted=budolfi-kirke`) og kan deles. Stempel, når man står
   inden for 60 m af en seværdighed (GPS én gang, gemmes kun i browseren). Første skridt mod spillet.
-- **Lys i vinduerne og sne på tagene** (30/11): 5.049 vinduer fundet i tegningen (`pipeline/vinduer.py`, strengt sat,
-  hellere færre end lys i tagsten); en andel tændes efter tid på døgnet, når det er mørkt. Sne på tagene, når
-  Open-Meteo melder snedybde (ny `snedybde` i live-data) eller det sner i frostvejr; tagene er fundet i tegningen
-  efter farve inden for en grov tagmaske (`pipeline/sne.py`, bruger `tage.png` fra `skjul.py`). `?sne` viser sne.
+- **Sne på tagene** (30/11): når Open-Meteo melder snedybde (`snedybde` i live-data), eller det sner i frostvejr;
+  tagene er fundet i tegningen efter farve inden for en grov tagmaske (`pipeline/sne.py`, bruger `tage.png` fra
+  `skjul.py`). `?sne` viser sne. Lys i vinduerne blev prøvet og fjernet 1/12: vinduerne kunne ikke findes præcist
+  nok i tegningen, og lyset sad mange steder ved siden af.
 - **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
   tegnes med WebGL (`web/gl.js`); kortet med OpenSeadragons canvas-tegner, fordi dens WebGL-tegner hakkede på
   telefoner (60 mod 6-8 fps målt af brugeren). Afprøvning: `?fps`, `?uden=biler,koeretoejer,skilte,lys,regn,live`.
