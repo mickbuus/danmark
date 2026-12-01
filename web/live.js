@@ -116,18 +116,14 @@ window.levende = window.levende || {};
     for (const id of [...kiggere.keys()]) if (!set.has(id)) kiggere.delete(id);
   }
   function kigSted(k, nu) { const f = Math.min((nu - k.t0) / 2500, 1), e = f * f * (3 - 2 * f); return { x: k.fra.x + (k.x - k.fra.x) * e, y: k.fra.y + (k.y - k.fra.y) * e }; }
-  // Hver anden besøgende: en blød cirkel om det, de ser, og en lille prik i midten.
+  // Hver anden besøgende: en lille farvet prik midt i det, de ser.
   function tegnKiggere(skala, synlig) {
     if (UDEN.has('kiggere') || !kiggere.size) return;
     const nu = performance.now();
     for (const [id, k] of kiggere) {
       const s = kigSted(k, nu), p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
-      const r = Math.min(Math.max(450 / k.z * skala, 22), 160);
       ctx.save();
-      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * sinE, 0, 0, 7);
-      ctx.globalAlpha = .1; ctx.fillStyle = k.farve; ctx.fill();
-      ctx.globalAlpha = .55; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.strokeStyle = k.farve; ctx.stroke(); ctx.setLineDash([]);
-      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fillStyle = k.farve; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fillStyle = k.farve; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
       ctx.restore();
       tegnede.push({ p, r: 12, noegle: 'kig:' + id, kig: k, prioritet: 3 });
     }

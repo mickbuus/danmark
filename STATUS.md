@@ -24,8 +24,8 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 - Lys i vinduerne og sne på tagene blev prøvet 30/11 og fjernet 1/12: vinduerne kunne ikke findes præcist nok i
   tegningen, og sne lagt på som en flad maske så kunstig ud (især om aftenen). Idé til sne: tegn en vinterudgave
   af kortet med den lokale model og skift fliser, når der ligger sne. `snedybde` er stadig med i live-data.
-- **Hvem kigger hvor** (1/12): andre besøgende vises som en farvet prik og en blød cirkel dér, hvor de kigger på
-  kortet; skiltet viser "N andre kigger med", og et tryk hopper derhen. Siden sender visningens midtpunkt og zoom
+- **Hvem kigger hvor** (1/12): andre besøgende vises som en lille farvet prik dér, hvor de kigger på kortet
+  (cirklen om deres visning blev fjernet efter ønske); skiltet viser "N andre kigger med", og et tryk hopper derhen. Siden sender visningens midtpunkt og zoom
   med hvert kald til `/live/<by>?kig=id,x,y,z` under et tilfældigt id pr. fane. Ingen IP, ingen GPS; serveren
   holder det kun i hukommelsen i 30 s (højst 400 pr. by). `?uden=kiggere` slår det fra.
 - **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
