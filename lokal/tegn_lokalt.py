@@ -125,6 +125,22 @@ for fil in filer:
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
         cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}.png'), ud_bgr)
         raekke.append(ud_bgr)
+        # FORFIN='skala,styrke[,kantlås]' (fx 1.5,0.3): forfinende omgang. Tegningen skaleres op og males let om
+        # med samme LoRA og fotoets kanter, så der kommer flere detaljer, og skaleres ned igen til cellens størrelse.
+        if os.environ.get('FORFIN'):
+            t = time.time()
+            skala, fstyrke, *flaas = (float(x) for x in os.environ['FORFIN'].split(','))
+            n = int(round(bgr.shape[1] * skala / 64) * 64)
+            stor = ud.resize((n, n), Image.LANCZOS)
+            stor_kant = Image.fromarray(np.dstack([cv2.resize(kanter, (n, n), interpolation=cv2.INTER_NEAREST)] * 3))
+            fin = pipe(prompt=tekst, negative_prompt=NEGATIV, image=stor, control_image=stor_kant, strength=fstyrke,
+                       controlnet_conditioning_scale=flaas[0] if flaas else 0.5, num_inference_steps=30,
+                       guidance_scale=vejledning, generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
+            fin_bgr = cv2.resize(cv2.cvtColor(np.array(fin), cv2.COLOR_RGB2BGR), (bgr.shape[1], bgr.shape[0]),
+                                 interpolation=cv2.INTER_AREA)
+            cv2.imwrite(str(UD / f'{PROEVE}_{fil.stem}_{navn}_fin.png'), fin_bgr)
+            raekke.append(fin_bgr)
+            print(f'{fil.stem} {navn} forfinet ({n} px): {time.time() - t:.0f} s', flush=True)
         print(f'{fil.stem} {navn}: {time.time() - t:.0f} s, topforbrug {torch.cuda.max_memory_allocated() / 2**30:.1f} GB', flush=True)
     if stil is not None and not os.environ.get('UDEN_STIL_I_SAMMENLIGNING'):
         raekke.append(cv2.cvtColor(np.array(stil.resize(foto.size)), cv2.COLOR_RGB2BGR))

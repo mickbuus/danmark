@@ -1,0 +1,19 @@
+{
+  "navn": "Nørresundby",
+  "center": {
+    "lat": 57.0577,
+    "lon": 9.92,
+    "terraenDvr90": 3
+  },
+  "meterPrPixel": 0.1075,
+  "elevationDeg": 45,
+  "celle": 1024,
+  "overlap": 128,
+  "kolonner": 18,
+  "raekker": 14,
+  "skraafoto": {
+    "collection": "skraafotos2025",
+    "direction": "north"
+  },
+  "beskaer": 128
+}

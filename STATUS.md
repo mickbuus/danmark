@@ -115,6 +115,15 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
   højere LoRA-rang, eller at lade modellen tegne mere frit (95-100 %) med farvestyring fra fotoet (fx en
   ControlNet for farver/segmentering ved siden af canny). Prøv også på celler uden for prøveudsnittet.
 
+**Loop 1/12 aften (arbejdslog, grenen `lokal-lora`):**
+- Forfinende omgang (`FORFIN=1.5,0.3` og `2,0.35`: opskalér, mal 30-35 % om, skalér ned): tegningen blev *blødere*,
+  ikke skarpere. Fravalgt (forsøg 1 uden forbedring). Udsnit: `out/lokal/fin_udsnit.jpg`.
+- Celler uden for prøveudsnittet (`out/lokal/udenfor/oversigt_udenfor.jpg`): 3 i Nørresundby (`byer/noerresundby`,
+  18 x 14 celler, 1,7 x 1,9 km, bro og by) og 3 i Aalborg (havn, tæt by). Opsætningen holder: huse på plads, rene
+  flader, biler væk. Fejl: et grønt tag (Aalborg 6_3) bliver terrakotta. Cellen "10,11" ramte vand, ikke broen.
+- Pipeline: `raa.py --kun` tager nu flere celler; `fliser.py --maal` lægger fliser uden for `web/`; `faelles.py`
+  tillader op til 3 px fejl i den lineære omregning (Nørresundby rammer 1,9 px = 20 cm) med en advarsel.
+
 
 ## Kendte fejl i kortet
 
