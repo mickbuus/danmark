@@ -93,13 +93,54 @@ window.levende = window.levende || {};
 
   const nuTid = () => Date.now() / 1000 + forskydning;
 
+  // ---------- Andre besøgende: hvor de kigger på kortet ----------
+  // Et tilfældigt id, der kun lever, så længe fanen er åben. Siden sender kun visningens midtpunkt og zoom; ingen
+  // GPS, intet om personen. Serveren glemmer det efter 30 sekunder.
+  let mitId = '';
+  try { mitId = sessionStorage.getItem('levendekort-kig') || ''; } catch (e) {}
+  if (!/^[a-z0-9]{12}$/.test(mitId)) { mitId = Array.from({ length: 12 }, () => '0123456789abcdefghijklmnopqrstuvwxyz'[Math.floor(Math.random() * 36)]).join(''); try { sessionStorage.setItem('levendekort-kig', mitId); } catch (e) {} }
+  function minVisning() {
+    if (UDEN.has('kiggere') || document.hidden || !viser.world.getItemCount()) return '';
+    const c = viser.viewport.viewportToImageCoordinates(viser.viewport.getCenter()), z = viser.viewport.viewportToImageZoom(viser.viewport.getZoom());
+    return `?kig=${mitId},${Math.round(c.x)},${Math.round(c.y)},${z.toFixed(3)}`;
+  }
+  const kiggere = new Map();   // id -> { x, y, z, fra: {x,y}, t0 } (glider roligt til den nye plads)
+  const KIGFARVER = ['#e4572e', '#17bebb', '#ffc914', '#76b041', '#9b5de5', '#f15bb5', '#00a6fb', '#ff8c42'];
+  function opdaterKiggere(liste) {
+    const nu = performance.now(), set = new Set();
+    for (const k of liste) {
+      set.add(k.id);
+      const f = kiggere.get(k.id), her = f ? kigSted(f, nu) : { x: k.x, y: k.y };
+      kiggere.set(k.id, { x: k.x, y: k.y, z: k.z, fra: her, t0: nu, farve: KIGFARVER[parseInt(k.id, 36) % KIGFARVER.length] });
+    }
+    for (const id of [...kiggere.keys()]) if (!set.has(id)) kiggere.delete(id);
+  }
+  function kigSted(k, nu) { const f = Math.min((nu - k.t0) / 2500, 1), e = f * f * (3 - 2 * f); return { x: k.fra.x + (k.x - k.fra.x) * e, y: k.fra.y + (k.y - k.fra.y) * e }; }
+  // Hver anden besøgende: en blød cirkel om det, de ser, og en lille prik i midten.
+  function tegnKiggere(skala, synlig) {
+    if (UDEN.has('kiggere') || !kiggere.size) return;
+    const nu = performance.now();
+    for (const [id, k] of kiggere) {
+      const s = kigSted(k, nu), p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
+      const r = Math.min(Math.max(450 / k.z * skala, 22), 160);
+      ctx.save();
+      ctx.beginPath(); ctx.ellipse(p.x, p.y, r, r * sinE, 0, 0, 7);
+      ctx.globalAlpha = .1; ctx.fillStyle = k.farve; ctx.fill();
+      ctx.globalAlpha = .55; ctx.lineWidth = 2; ctx.setLineDash([6, 5]); ctx.strokeStyle = k.farve; ctx.stroke(); ctx.setLineDash([]);
+      ctx.globalAlpha = 1; ctx.beginPath(); ctx.arc(p.x, p.y, 7, 0, 7); ctx.fillStyle = k.farve; ctx.fill(); ctx.lineWidth = 2.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.restore();
+      tegnede.push({ p, r: 12, noegle: 'kig:' + id, kig: k, prioritet: 3 });
+    }
+  }
+
   async function hent() {
     try {
-      const r = await fetch(`/live/${by}`, { cache: 'no-store' });
+      const r = await fetch(`/live/${by}${minVisning()}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
       const d = await r.json();
       forskydning = d.nu - Date.now() / 1000;   // serverens ur i forhold til browserens
       data = d;
+      opdaterKiggere(d.kiggere || []);
       if (!stoppesteder.length) hentStop();
     } catch (e) { data = null; }
     opdaterStatus();
@@ -115,6 +156,7 @@ window.levende = window.levende || {};
     else dele.push(`${paaKort} ${paaKort === 1 ? 'bus eller tog' : 'busser og tog'} efter køreplanen`);
     if (data.fly.length) dele.push(`${data.fly.length} fly`);
     if (data.skibe.length) dele.push(`${data.skibe.length} ${data.skibe.length === 1 ? 'skib' : 'skibe'}`);
+    if (kiggere.size) dele.push(`${kiggere.size} ${kiggere.size === 1 ? 'anden kigger' : 'andre kigger'} med`);
     status.textContent = dele.join(' · ');
     opdaterBiler();
     if (vejrlinje) {
@@ -520,6 +562,7 @@ window.levende = window.levende || {};
           tegnede.push({ p, r: str / 2, noegle: 'fly:' + (f.id || f.navn), tekst: f.navn || 'Fly', note: `${f.hoejde} m · ${f.fart} km/t`, prioritet: 0 });
         }
       }
+      tegnKiggere(skala, synlig);
       if (!UDEN.has('skilte')) tegnSteder(skala, synlig);
     }
     if (markering && performance.now() < markering.til && viser.world.getItemCount()) {   // pulserende ring om et søgt sted
@@ -659,6 +702,12 @@ window.levende = window.levende || {};
     if (hit.t.tur) return visTur(hit.t.tur);
     if (hit.t.stop) return visStop(hit.t.stop);
     if (hit.t.sted) return visSted(hit.t.sted);
+    if (hit.t.kig) {   // hop hen, hvor den anden kigger
+      const k = hit.t.kig;
+      viser.viewport.zoomTo(viser.viewport.imageToViewportZoom(k.z));
+      viser.viewport.panTo(viser.viewport.imageToViewportCoordinates(k.x, k.y));
+      return;
+    }
     lukPanel();
     if (maerkat) {
       valgt = hit.t; maerkat.hidden = false;

@@ -237,12 +237,39 @@ def skibe_i(by, nu):
     return ud
 
 
+# ---------- Andre besøgende: hvor de kigger på kortet ----------
+# Siden sender med hvert kald, hvor dens visning er (midtpunkt i kortpixels og zoom) under et tilfældigt id, som
+# kun lever, så længe fanen er åben. Intet om personen: ingen IP-adresse, ingen GPS. Det holdes kun i hukommelsen
+# og glemmes efter 30 sekunder.
+kiggere = {}                    # by -> {id: (x, y, z, t)}
+KIG_LEVETID, KIG_MAKS = 30, 400
+
+
+def husk_kig(by, tekst, nu, k):
+    try:
+        ident, x, y, z = tekst.split(',')
+        if not (4 <= len(ident) <= 24 and ident.isalnum()): return None
+        x, y, z = float(x), float(y), float(z)
+    except ValueError:
+        return None
+    if not (-500 <= x <= k.bredde + 500 and -500 <= y <= k.hoejde + 500 and 0.01 <= z <= 4): return None
+    her = kiggere.setdefault(by, {})
+    for i in [i for i, v in her.items() if nu - v[3] > KIG_LEVETID]: del her[i]
+    if ident in her or len(her) < KIG_MAKS: her[ident] = (round(x), round(y), round(z, 3), nu)
+    return ident
+
+
+def andre_kiggere(by, selv, nu):
+    return [{'id': i[:6], 'x': v[0], 'y': v[1], 'z': v[2]} for i, v in kiggere.get(by, {}).items() if i != selv and nu - v[3] <= KIG_LEVETID]
+
+
 # ---------- HTTP ----------
 async def live(request):
     by = request.match_info['by']
     if by not in kort: raise web.HTTPNotFound()
     nu = time.time(); sidst_spurgt[by] = nu
-    svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
+    selv = husk_kig(by, request.query.get('kig', ''), nu, kort[by]) if 'kig' in request.query else None
+    svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'kiggere': andre_kiggere(by, selv, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
             'skibe': skibe_i(by, nu),
             'vejr': {n: v for n, v in vejr[by].items() if n != 't'} if by in vejr and nu - vejr[by]['t'] < 3600 else None,
             'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': 'adsb.lol',

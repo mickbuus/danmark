@@ -24,6 +24,10 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 - Lys i vinduerne og sne på tagene blev prøvet 30/11 og fjernet 1/12: vinduerne kunne ikke findes præcist nok i
   tegningen, og sne lagt på som en flad maske så kunstig ud (især om aftenen). Idé til sne: tegn en vinterudgave
   af kortet med den lokale model og skift fliser, når der ligger sne. `snedybde` er stadig med i live-data.
+- **Hvem kigger hvor** (1/12): andre besøgende vises som en farvet prik og en blød cirkel dér, hvor de kigger på
+  kortet; skiltet viser "N andre kigger med", og et tryk hopper derhen. Siden sender visningens midtpunkt og zoom
+  med hvert kald til `/live/<by>?kig=id,x,y,z` under et tilfældigt id pr. fane. Ingen IP, ingen GPS; serveren
+  holder det kun i hukommelsen i 30 s (højst 400 pr. by). `?uden=kiggere` slår det fra.
 - **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
   tegnes med WebGL (`web/gl.js`); kortet med OpenSeadragons canvas-tegner, fordi dens WebGL-tegner hakkede på
   telefoner (60 mod 6-8 fps målt af brugeren). Afprøvning: `?fps`, `?uden=biler,koeretoejer,skilte,lys,regn,live`.
@@ -117,12 +121,11 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
    - Næste skridt: bed Aalborg Kommune om kalenderen som åbent feed og om belægningen i de kommunale p-huse.
 
 Idéer fra 30/11 (ikke besluttet):
-- **Spil:** login, XP og stempelkort ved seværdigheder (GPS tjekkes én gang på telefonen, gemmes ikke), opgaver og
+- **Spil:** login og XP (stempelkort og "hvem kigger hvor" er lavet) (GPS tjekkes én gang på telefonen, gemmes ikke), opgaver og
   samlinger. Andre brugere vises dér, hvor de *kigger* på kortet, ikke dér, hvor de *er* (GDPR og tryghed).
   Butikker senere (ekstra stempler, tilbud), tydeligt mærket som reklame. Kræver et lille backend med konti.
 - **Telefon:** gør siden til en installérbar webapp (PWA), og tegn kort og køretøjer med WebGL. En egentlig app,
   når spillet skal bruge GPS i baggrunden eller pushbeskeder.
-- Lys i vinduerne om aftenen, sne på tagene, begivenheder fra byens kalender, "byen før og nu", bylyde.
 
 Andet, der er talt om: simuleret biltrafik på vejnettet (skal mærkes tydeligt som simuleret), flere byer
 under `levendekort.dk/<by>`.
