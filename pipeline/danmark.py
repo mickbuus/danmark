@@ -14,7 +14,8 @@ DANMARK, NABOER = '208', {'752', '276', '578', '616'}     # Sverige, Tyskland, N
 LON0, LAT0, K = 10.5, 56.0, 300.0                        # projektion: kortenheder pr. grad bredde
 COS0 = math.cos(math.radians(LAT0))
 UDSNIT = (7.75, 54.45, 13.15, 57.85)                      # lon/lat, der skal være med på kortet
-BORNHOLM_FLYT = (-2.45, -0.5)                             # Bornholm flyttes (grader) ind i boksen
+BORNHOLM_FLYT = (-2.45, -0.5)
+UDSNIT_TEKST = {'aalborg': 'midtby og Nørresundby'}          # vises på forsiden under byens navn                             # Bornholm flyttes (grader) ind i boksen
 
 
 def proj(lon, lat): return ((lon - LON0) * COS0 * K, -(lat - LAT0) * K)
@@ -109,7 +110,7 @@ for kf in sorted((ROOT / 'web').glob('*/kort.json')):
     bredde_km = k['bredde'] * k['meterPrPixel'] / 1000
     hoejde_km = k['hoejde'] * k['meterPrPixel'] / math.sin(math.radians(k['elevationDeg'])) / 1000
     billede = 'forside.jpg' if (kf.parent / 'forside.jpg').exists() else None
-    byer.append({'slug': k['by'], 'navn': k['navn'], 'udsnit': k.get('udsnit', 'midtby'),
+    byer.append({'slug': k['by'], 'navn': k['navn'], 'udsnit': k.get('udsnit') or UDSNIT_TEKST.get(k['by'], 'midtby'),
                  'omrids': [[round(x, 2), round(y, 2)] for x, y in omrids],
                  'midt': [round(sum(p[0] for p in omrids) / 4, 2), round(sum(p[1] for p in omrids) / 4, 2)],
                  'km': [round(bredde_km, 2), round(hoejde_km, 2)], 'billede': f'{k["by"]}/{billede}' if billede else None})

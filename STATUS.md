@@ -4,12 +4,12 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 
 ## I drift
 
-- **Nørresundby** (2/12): levendekort.dk/noerresundby, 16.000 x 12.416 px med fjorden og begge broer, tegnet
-  lokalt på brugerens pc (SDXL med stil-LoRA, canny- og farve-ControlNet; grenen `lokal-lora`, PR #1). Fliserne
-  kommer fra grenen `data-noerresundby`; vejnet, husmaske og seværdigheder (også broer og parker med artikel) er
-  lavet her med `veje.py`, `skjul.py` og `steder.py --by noerresundby`. Kendte rester: takkede kanter mellem bådene
-  i havnebassinet, en gråbrun mudderbred mod nordvest, grønne tage bliver sandfarvede, færre detaljer end
-  OpenAI-kortet.
+- **Aalborg og Nørresundby som ét kort** (2/12): levendekort.dk/aalborg, 16.000 x 17.792 px (`byer/aalborg-samlet`,
+  PR #2, fliser fra grenen `data-aalborg-samlet`). Midtbyen er de 80 OpenAI-celler, lagt ind ved (6273, 10498);
+  Nørresundby (252 celler) og 68 nye celler syd for fjorden er tegnet lokalt; skellet over land er blødt ud over
+  150 px, vandet er lagt ud én gang over det hele. Vejnet (69,8 km), husmaske (4.325 huse) og 31 seværdigheder er
+  lavet her. /noerresundby sender videre til /aalborg (samme pixelkoordinater). Kendte rester: svag slørring ved
+  enkelte huse langs skellet, takkede kanter mellem bådene i havnebassinet, grønne tage bliver sandfarvede.
 
 - Aalborg midtby tegnet i 0,1 m pr. pixel (80 celler, 8.832 × 7.040 px efter beskæring).
 - Busser og tog efter køreplanen, klik på bus (rute, køreplan, "Følg"), klik på stoppested (kommende afgange),

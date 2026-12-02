@@ -4,50 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nørresundby · Levende kort</title>
-<meta name="description" content="Et tegnet miniaturekort over Nørresundby, Limfjorden og broerne til Aalborg, lavet ud fra skråfotos.">
-<meta property="og:title" content="Nørresundby · Levende kort">
-<meta property="og:image" content="https://levendekort.dk/noerresundby/forside.jpg">
-<link rel="stylesheet" href="../kort.css">
-<link rel="manifest" href="/manifest.webmanifest">
-<meta name="theme-color" content="#186880">
-<link rel="icon" href="/favicon.png" type="image/png">
-<link rel="apple-touch-icon" href="/ikoner/apple-touch-icon.png">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Levende kort">
+<link rel="canonical" href="/aalborg/">
+<script>location.replace('/aalborg/' + location.hash);</script>
+<meta http-equiv="refresh" content="0; url=/aalborg/">
 </head>
-<body data-by="noerresundby">
-<div id="kort" role="application" aria-label="Tegnet kort over Nørresundby og Limfjorden. Træk for at flytte, rul for at zoome."></div>
-<div id="lys" aria-hidden="true"></div>
-<canvas id="live" aria-hidden="true"></canvas>
-<div id="maerkat" class="maerkat" role="status" hidden></div>
-<aside id="plan" class="plan" aria-label="Køreplan" hidden></aside>
-<header class="skilt">
-  <a class="sti" href="../">Levende kort</a>
-  <h1>Nørresundby</h1>
-  <p id="vejr"></p>
-  <p id="status" aria-live="polite">Henter live-data …</p>
-  <div class="soeg">
-    <input id="soeg" type="search" placeholder="Søg sted, gade eller stoppested" aria-label="Søg sted, gade eller stoppested på kortet"
-      autocomplete="off" role="combobox" aria-controls="soegeliste" aria-expanded="false" aria-autocomplete="list">
-    <ul id="soegeliste" role="listbox" aria-label="Søgeresultater" hidden></ul>
-  </div>
-  <div class="knapper">
-    <button id="biler" class="kontakt" type="button" aria-pressed="true" hidden>Simulerede biler</button>
-    <button id="stempler" class="kontakt stempel" type="button" hidden>Stempelkort</button>
-    <button id="del" class="kontakt del" type="button">Del</button>
-  </div>
-</header>
-<div class="zoom">
-  <button id="ind" type="button" aria-label="Zoom ind">+</button>
-  <button id="ud" type="button" aria-label="Zoom ud">−</button>
-</div>
-<footer class="kilde" tabindex="0" title="Tryk for at se alle kilder">Kort: Klimadatastyrelsen, Skråfoto (CC BY 4.0), tegnet med AI · Køreplan: <a href="https://www.rejseplanen.dk" rel="noopener">Rejseplanen</a> (CC BY 4.0), positioner beregnet · Biler: simuleret på vejnet fra © <a href="https://www.openstreetmap.org/copyright" rel="noopener">OpenStreetMap</a> · Seværdigheder: OpenStreetMap og <a href="https://da.wikipedia.org" rel="noopener">Wikipedia</a> · Fly: adsb.lol · Vejr: Open-Meteo</footer>
-<script src="../lib/openseadragon.min.js"></script>
-<script src="../kort.js"></script>
-<script src="../gl.js"></script>
-<script src="../trafik.js"></script>
-<script src="../live.js"></script>
-<script src="../udforsk.js"></script>
-<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));</script>
+<body>
+<p>Nørresundby er nu en del af <a href="/aalborg/">kortet over Aalborg</a>.</p>
 </body>
 </html>
