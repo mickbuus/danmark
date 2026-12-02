@@ -500,6 +500,8 @@ window.levende = window.levende || {};
         }
       }
       if (window.trafik && trafik.klar) {
+        const u = viser.viewport.viewportToImageRectangle(viser.viewport.getBounds(true));   // det synlige udsnit
+        trafik.omraade(u.x, u.y, u.x + u.width, u.y + u.height);
         trafik.opdater(nu);
         for (const c of trafik.biler) {
           const s = trafik.sted(c), p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;

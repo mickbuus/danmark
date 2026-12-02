@@ -48,6 +48,9 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
   (`web/udforsk.js`) og `veje.py`, `skjul.py` og `steder.py` bruger den; den lineære `px` er kun reserve.
   Nødvendig for det store Aalborg-kort (ca. 10 x 11 km). Mangler: terrænhøjder (Aalborg SV og Hasseris ligger
   30-50 m højere end z0) og blokvis `mosaik.py`/`fliser.py`.
+- **Biler kun omkring udsnittet** (2/12): `trafik.js` simulerer kun vejene i det synlige udsnit plus en margen
+  (30 % af skærmen, mindst 120 m), slået op i et gitter. Antallet følger vejlængden i området, højst 700. Biler
+  kører ud ved områdets kant, nye kommer ind dér, og et nyt område efter et langt hop fyldes med det samme.
 
 - Den simulerede trafik er kun afprøvet i Chromium på en pc. Ydelsen på ældre telefoner er ikke målt (500 biler
   i myldretiden). Vejnettet passer med gaderne, men ligger enkelte steder et par meter ved siden af (fx
