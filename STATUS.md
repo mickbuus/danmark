@@ -244,8 +244,10 @@ som ét kort under navnet `aalborg`. Ikke i drift.**
   TIFF'en direkte (ikke zip, som dokumentationen siger), uden længde og uden mulighed for at genoptage, og
   hentningen kan blive afbrudt; `dhm_hent.py` tjekker størrelsen og henter forfra. En ny nøgle virkede først efter
   ca. 15 min. Aalborg-området: `DTM_10km_631_55`, `631_56`, `632_55`, `632_56`; det samlede kort bruger kun `632_55`.
-- Afprøvet med Copernicus (kun test) på det samlede kort: hvor nabocellerne kommer fra forskellige skråfotos, faldt
-  uenigheden i overlappet fra 12-16 px til ca. 3 px; inden for samme foto er der ingen forskel. Indholdet flytter
+- Afprøvet med DHM/Terræn (`DTM_10km_632_55`) på det samlede korts område: gitteret på 3 s og 380 MB; midtbyen og
+  syd for den ligger 2-5 m over havet (Copernicus' overflademodel sagde 5-20 m: huse og træer), Nørresundbys
+  nordøstlige del 40-46 m. Hvor nabocellerne kommer fra forskellige skråfotos, faldt uenigheden i overlappet fra
+  12-16 px (fladt) til 2,7-2,8 px; inden for samme foto er der ingen forskel. Indholdet flytter
   0-19 px, ikke 260: den flade antagelse placerer et højt punkt rigtigt, når fotoet ser det fra præcis 45°; fejlen er
   forskellen mellem fotoets vinkel og 45°. De ca. 260 px ved 40 m er dér, hvor kortet viser Hasseris i forhold til den
   flade (E, N), og det er det, siden og live-tjenesten skal bruge terrængitteret til.
