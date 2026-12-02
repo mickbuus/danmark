@@ -94,6 +94,103 @@ RTX 4080 Super med 16 GB, ca. 6-10 gange hurtigere end serverens kort. Plan:
 
 Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre varme og støj.
 
+**Kørt 1/12 på pc'en** (trin 1-3):
+- Fuld ControlNet uden CPU-offload (slås nu selv fra ved 12 GB eller mere, `OFFLOAD=1/0` tvinger): **9 s pr. celle**
+  (13,6 GB med IP-Adapter, 9,7 GB uden). Med IP-Adapter og 3_4 som reference: varmere, men træer er klatter, og
+  græs bliver til grå flader.
+- LoRA trænet med kohya sd-scripts v0.9.1 (`lokal/lora/`, kun UNet, rang 32, 1.600 skridt, 28 min. på 4080 Super;
+  triggerord `lvkstil`). Filer i `out/lora/` (ikke i git). Afprøvning: `bash lokal/proev_lora.sh out/lora/kortstil.safetensors`.
+- **Resultat:** LoRA'en (uden IP-Adapter) gør en stor forskel: runde, tegnede træer, grønne plæner, rene flader,
+  ingen opdigtede klodser, og husene står stadig præcist. Mangler mod OpenAI: blødere og mindre mættet, stier og
+  pladser bliver mørkegrå asfalt, fotoets parkerede biler bliver stående. Epoke 4 og 10 er næsten ens.
+- Justeret 1/12: LoRA-vægt 1,3 er bedst (1,6 laver sand af græs). Ved 95-100 % ommaling mister modellen fotoets
+  farver (græsplæner bliver til sand). Løsning: `UDGLAT=6,18` glatter fotoet (mean shift), før det males om, så
+  flader beholder farven, og der males 90 % om med kantlås 0,85. **Bedste indstilling indtil nu:**
+  `LORA_VAEGT=1.3 UDGLAT=6,18 INDSTILLINGER='[["p90",0.90,0.85,0]]' bash lokal/proev_lora.sh out/lora/kortstil.safetensors`
+  Grønne plæner, skarpe tegnede træer og tage, slottet præcist. Kraftigere udglatning (12,28) fjerner træer;
+  `MIN_KANT=150` (færre kanter) får modellen til at digte et hus i parken.
+- Tilbage: fotoets biler bliver til hvide klatter på p-pladser, store træer i parker bliver nogle steder til
+  plæne, træer på pladser bliver hvide buske. Mindre mættet og detaljeret end OpenAI.
+- Oversigt: `out/lokal/oversigt.jpg` (foto | før LoRA | første LoRA-forsøg | bedste | OpenAI). OpenAI-udsnittet er
+  fundet ved at lægge fotoet på kortet og passer kun omtrent.
+- **Biler fjernet** (1/12, `lokal/biler.py`, `FJERN_BILER=1`, nu standard i `proev_lora.sh`): YOLO11x finder
+  7-21 køretøjer pr. celle, og de males ud med OpenCV-inpainting, før cellen tegnes. P-pladserne er nu tomme, men
+  deres striber forsvinder også.
+- **LoRA 2 med en beskrivelse pr. celle** (`lokal/beskriv.py`: BLIP-sætning plus ord ud fra farverne; Florence-2
+  blev fravalgt, fordi den kræver at køre fremmed kode fra Hugging Face). Filer i `out/lora2/`. Resultatet er næsten
+  det samme som LoRA 1, med eller uden beskrivelse i prompten (`out/lokal/oversigt2.jpg`). Ved 90 % ommaling er
+  det fotoet og kanterne, der bestemmer billedet; LoRA'ens træning er ikke længere flaskehalsen.
+- Tilbage mod OpenAI: fladere og mindre detaljeret (ingen p-pladsstriber, få detaljer på flade tage), træer på
+  pladser bliver hvide buske. Idéer: en ekstra forfinende omgang (fx 2x opskalering og 30 % ommaling med LoRA'en),
+  højere LoRA-rang, eller at lade modellen tegne mere frit (95-100 %) med farvestyring fra fotoet (fx en
+  ControlNet for farver/segmentering ved siden af canny). Prøv også på celler uden for prøveudsnittet.
+
+**Loop 1/12 aften (arbejdslog, grenen `lokal-lora`):**
+- Forfinende omgang (`FORFIN=1.5,0.3` og `2,0.35`: opskalér, mal 30-35 % om, skalér ned): tegningen blev *blødere*,
+  ikke skarpere. Fravalgt (forsøg 1 uden forbedring). Udsnit: `out/lokal/fin_udsnit.jpg`.
+- Celler uden for prøveudsnittet (`out/lokal/udenfor/oversigt_udenfor.jpg`): 3 i Nørresundby (`byer/noerresundby`,
+  18 x 14 celler, 1,7 x 1,9 km, bro og by) og 3 i Aalborg (havn, tæt by). Opsætningen holder: huse på plads, rene
+  flader, biler væk. Fejl: et grønt tag (Aalborg 6_3) bliver terrakotta. Cellen "10,11" ramte vand, ikke broen.
+- Pipeline: `raa.py --kun` tager nu flere celler; `fliser.py --maal` lægger fliser uden for `web/`; `faelles.py`
+  tillader op til 3 px fejl i den lineære omregning (Nørresundby rammer 1,9 px = 20 cm) med en advarsel.
+- **Farve-ControlNet** (`FARVE_CN=xinsir/controlnet-tile-sdxl-1.0`, vægt 0,5, sløret foto) ved siden af canny, og
+  100 % ommaling: tydeligt bedre. Fyldige, skarpe træer; træer på pladser er grønne (før hvide); rækkehuse i tæt by
+  beholder røde tage. Ca. 12 s pr. celle, 12,3 GB. Grønne tage bliver stadig sandfarvede.
+  Oversigter: `out/lokal/sammenlign_farve0.5_*.jpg`, `out/lokal/udenfor/oversigt_farve.jpg`.
+  Stadig tydeligt fra OpenAI (færre detaljer), så Aalborg midtby tegnes ikke om.
+- **Nørresundby tegnes** med den opsætning: `lokal/tegn_by.sh noerresundby` (tegner `out/<by>/raa` til
+  `out/<by>/tegnet`, kan genoptages). Rå celler hentet (252, 47 skråfotos); vandmasken fanger fjorden og begge broer.
+
+**Nørresundby version 1 (2/12): færdig som prøvekort i `out/noerresundby/v1/`** (ikke på siden, intet i `web/`).
+- 252 celler tegnet lokalt (1/12 23.23 - 2/12 07.22), `vand.py`, `mosaik.py` og `fliser.py --maal out/noerresundby/v1`
+  kørt (07.33-07.35, før Windows Update genstartede pc'en 07.37). 16.000 x 12.416 px, 1.094 fliser.
+- Se kortet: `out/noerresundby/v1/oversigt_kort.jpg` (hele kortet, 4.000 px), `oversigt_foto_og_kort.jpg` (fotos ved
+  siden af), og i en browser via en lokal webserver i `out/noerresundby/v1` (`index.html`, OpenSeadragon), fx
+  i PowerShell fra repoets rod `docker run --rm -p 8080:80 -v "${PWD}\out\noerresundby\v1:/usr/share/nginx/html:ro"
+  nginx:1.27-alpine` og så http://localhost:8080 (afprøvet: side, kort.json, .dzi og fliser svarer).
+- Fejl i kortet: søen længst mod vest er ikke fundet som vand (grå); husenes skygger på vandet ved Aalborg-kajen mod
+  vest står som mørke trapper; grønne tage bliver sandfarvede; detaljer og skarphed under OpenAI-niveau.
+- **Hastighed: tegningen tog 8 timer, men kun ca. 53 min. var arbejde.** Mellem celle 8_12 (00.10.51) og 8_13
+  (07.17.41) stod alt stille i 7 t 6 min. Windows' hændelseslog: "Systemet går i slumretilstand. Slumreårsag: System
+  Idle" kl. 00.10.58, vågnet 07.17.31. Windows regner ikke arbejde på grafikkortet som aktivitet. Alle andre celler
+  tog 11-25 s (median 13 s mellem to færdige celler). Grafikkortet er ikke flaskehalsen: `nvidia-smi` under en
+  kørsel viser højst 14,3 GB af 16 GB (ca. 13,6 GB under last, 234 W), så intet spilder over i almindelig RAM.
+  Rettet: `lokal/tegn_by.sh` starter `lokal/vaagen.ps1`, som beder Windows holde sig vågen (SetThreadExecutionState),
+  så længe tegningen kører (afprøvet: Windows accepterer det, og vagten stopper selv bagefter; ikke afprøvet en hel nat).
+  Windows Update kan stadig genstarte pc'en; sæt evt. aktive timer i Windows Update, før en lang kørsel.
+
+**Nørresundby version 2 (2/12 aften): ny vandmaske, klar til drift fra grenen `data-noerresundby`.**
+- Brugeren så v1 og bad om tre rettelser: den yderste grå stribe fjord mod vest og bugten mod nordvest var ikke
+  vand; husenes skygger på vandet ved Aalborg-kajen (mørke trapper) og havnebassinet i Nørresundby (mørk firkant)
+  var ikke vand; mørke klatter ved kysten mod nordvest.
+- Årsag: `vand.py` fandt kun vand ud fra fotoets farve og ro. Den yderste stribe er fra et lysere foto, skyggerne
+  er for mørke, og klatterne hang ikke sammen med den store vandflade.
+- Rettet i `pipeline/vand.py`: OpenStreetMaps kystlinje deler kortet i områder, og et område er vand, hvis fotoet
+  siger vand i mindst 30 % af det; søer/bassiner kommer med som polygoner. Fra fotoet trækkes kun det fra, der er
+  tydeligt lysere end vandet omkring (målt kun hvor fotoet selv viser vand) eller uroligt: broer, både, moler.
+  Vandfladen (kote 0) er rykket Z0/tan(45°) = 3 m mod syd (ca. 20 px), fordi kortet viser jorden i kote 3.
+  OSM-data gemmes i `out/<by>/osm-vand.json`; `--uden-osm` giver den gamle maske, `--hent` henter igen.
+  Overpass (overpass-api.de) var overbelastet ("502, request queue is full") og svarede først efter et par forsøg;
+  de to andre servere svarede slet ikke.
+- Ingen celler er tegnet om: alle tre fejl lå i vandmasken, og mosaikken lægger den faste vandflade over det,
+  masken dækker. Kontrolleret v1 mod v2 på de berørte steder. `mosaik.py` og `fliser.py --maal out/noerresundby/v2`
+  kørt; 1.094 fliser. Oversigt: `out/noerresundby/v2/oversigt_foto_v1_v2.jpg` og `oversigt_kort.jpg`.
+- Tilbage: kanterne mellem bådene i havnebassinet er lidt takkede (bådene holdes uden for vandet); lidt mudderbred i
+  bugten mod nordvest er gråbrun (lys mudder på fotoet); to små damme mod øst er vand (de findes i OSM og fotoet).
+  Aalborg midtby er ikke kørt med den nye `vand.py` (dens `vand.png` er fra data-aalborg og uændret).
+- Grenen `data-noerresundby` (uden fælles historie, som `data-aalborg`): `web/noerresundby/` med fliserne,
+  `kort.json`, `forside.jpg` og `kilder-skraafoto.json` samt en README. På serveren:
+  `git fetch origin data-noerresundby && git archive origin/data-noerresundby web | tar -x -C .` i `/opt/levendekort`.
+  Afprøvet på pc'en: arkivet indeholder alle 1.094 fliser, identiske med `out/noerresundby/v2`. Bemærk: det er kun
+  kortet. Byens side (`web/noerresundby/index.html`, `veje.json`, `skjul.png`, `steder.json` m.m.) og forsidens
+  Danmarkskort mangler stadig, så byen vises ikke på levendekort.dk, før de er lavet.
+
+- Forbedringsforsøg på 8 faste celler (`lokal/sammenlign_saet.sh <navn>`, celler i `out/lokal/saet/ind`, version 1
+  som grundlinje): forsøg A (DPM++ 2M Karras, 40 skridt, kantlås 1,0, farvelås 0,4, guidance 7, prompt med
+  tagdetaljer og p-pladsstriber) gav næsten ingen forskel og fik modellen til at digte solceller: ikke bedre.
+  Forsøg B (LoRA 1,6, farvelås 0,6) nåede ikke at køre (docker-kaldet fejlede før genstarten, årsag ikke fundet).
+  Ikke prøvet endnu: LoRA rang 64 med flere skridt, andre vægte for de to ControlNet, Aalborg midtby lokalt.
+
 
 ## Kendte fejl i kortet
 

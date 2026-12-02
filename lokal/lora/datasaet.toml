@@ -1,0 +1,16 @@
+# Datasæt til sd-scripts. Cellerne er 1024 x 1024 og bruges i fuld størrelse.
+# Ingen spejling: kortet er set mod nord med sol fra syd, og spejlede skygger ville lære modellen forkert lys.
+[general]
+caption_extension = '.txt'
+shuffle_caption = false
+enable_bucket = false
+
+[[datasets]]
+resolution = 1024
+batch_size = 2
+
+  [[datasets.subsets]]
+  image_dir = '/data/billeder'
+  num_repeats = 4
+  flip_aug = false
+  color_aug = false

@@ -1,0 +1,2 @@
+# Shell-scripts køres i Linux-containere og skal have LF, også når repoet er hentet på Windows.
+*.sh text eol=lf

@@ -10,11 +10,12 @@ import cv2
 from faelles import By, ROOT, argumenter, kortdata
 
 ap = argumenter(__doc__); ap.add_argument('--flise', type=int, default=512); ap.add_argument('--kvalitet', type=int, default=84)
+ap.add_argument('--maal', help='mappe til fliserne i stedet for web/<by> (fx out/<by>/web til et prøvekort)')
 args = ap.parse_args(); by = By(args.by)
 kort = cv2.imread(str(by.ud / 'kort.png')); assert kort is not None, 'kør mosaik.py først'
 if by.beskaer: kort = kort[by.beskaer:-by.beskaer, by.beskaer:-by.beskaer]
 h, w = kort.shape[:2]
-maal = ROOT / 'web' / by.slug
+maal = ROOT / args.maal if args.maal else ROOT / 'web' / by.slug
 udgave = hashlib.sha1((by.ud / 'kort.png').read_bytes()).hexdigest()[:10]
 for gammel in [maal / 'kort_files', maal / 'kort.dzi', maal / 'fliser']:      # ryd tidligere udgaver
     if gammel.is_dir(): shutil.rmtree(gammel)

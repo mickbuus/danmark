@@ -83,7 +83,7 @@ if not fotos: sys.exit('ingen skråfotos fundet')
 
 plan = {}
 for k, r in by.celler():
-    if args.kun and args.kun != f'{k},{r}': continue
+    if args.kun and f'{k},{r}' not in args.kun.split(): continue
     if by.fil(by.raa, k, r).exists() and not args.forfra: continue
     E, N = celle_jord(k, r, 3)
     bedst = None
