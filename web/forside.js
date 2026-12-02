@@ -40,18 +40,24 @@
       li.append(l); liste.append(li);
     }
     stoerrelser();
-    // Er der kun én by, vises dens kort med det samme.
-    if (data.byer.length === 1) visKort(data.byer[0]);
+    // Kortet for den første by vises med det samme; de andre ved at pege på dem.
+    visKort(data.byer[0]);
     addEventListener('resize', () => { stoerrelser(); if (kort.dataset.by) visKort(data.byer.find(b => b.slug === kort.dataset.by)); });
   }
 
   // Glorie, ring og navn har samme størrelse på skærmen, uanset hvor stort kortet vises.
   function stoerrelser() {
     const k = Math.max(vb[2] / svg.clientWidth, vb[3] / svg.clientHeight);   // kortenheder pr. skærmpixel
-    for (const a of svg.querySelectorAll('a.by')) {
-      const [g, r, , t] = a.children, cx = +g.getAttribute('cx'), cy = +g.getAttribute('cy');
+    // Byer, der ligger tæt (fx Aalborg og Nørresundby), får navnene stablet under hinanden, nordligste øverst.
+    const byer = [...svg.querySelectorAll('a.by')].map(a => ({ a, cx: +a.children[0].getAttribute('cx'), cy: +a.children[0].getAttribute('cy') }))
+      .sort((p, q) => p.cy - q.cy);
+    const placeret = [];
+    for (const b of byer) {
+      const [g, r, , t] = b.a.children;
       g.setAttribute('r', 34 * k); r.setAttribute('r', 9 * k); r.style.strokeWidth = 2.5 * k;
-      t.setAttribute('x', cx + 15 * k); t.setAttribute('y', cy + 6 * k); t.style.fontSize = `${17 * k}px`; t.style.strokeWidth = 4 * k;
+      const naboer = placeret.filter(p => Math.hypot(p.cx - b.cx, p.cy - b.cy) < 24 * k).length;
+      t.setAttribute('x', b.cx + 15 * k); t.setAttribute('y', b.cy + (6 + naboer * 21) * k); t.style.fontSize = `${17 * k}px`; t.style.strokeWidth = 4 * k;
+      placeret.push(b);
     }
   }
 
@@ -97,5 +103,5 @@
     requestAnimationFrame(step);
   }
   // Kommer man tilbage med browserens tilbage-knap, skal kortet stå udzoomet igen.
-  addEventListener('pageshow', e => { if (e.persisted && data) { zoomer = false; saetVb(data.viewBox); svg.classList.remove('zoomer'); stoerrelser(); if (data.byer.length === 1) visKort(data.byer[0]); } });
+  addEventListener('pageshow', e => { if (e.persisted && data) { zoomer = false; saetVb(data.viewBox); svg.classList.remove('zoomer'); stoerrelser(); visKort(data.byer[0]); } });
 })();

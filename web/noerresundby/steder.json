@@ -1,0 +1,147 @@
+{
+"kilde": "OpenStreetMap (ODbL); tekster fra dansk Wikipedia (CC BY-SA 4.0)",
+"hentet": "2026-12-02",
+"steder": [
+{
+"id": "w647577093",
+"navn": "Nørresundby Baptistkirke",
+"type": "Kirke",
+"x": 4534,
+"y": 3101,
+"op": 145
+},
+{
+"id": "w105176637",
+"navn": "Nørresundby Kirke",
+"type": "Kirke",
+"x": 7815,
+"y": 3975,
+"op": 145
+},
+{
+"id": "w127096735",
+"navn": "Sankt Mariæ Kirke",
+"type": "Kirke",
+"x": 3755,
+"y": 10600,
+"op": 145,
+"tekst": "Sankt Mariæ Kirke er en katolsk kirke i Aalborg. Den er stiftet af Kamillianerordenen i 1898 og stadig fungerende. Den ligger på Kastetvej 1, 9000 Aalborg",
+"wiki": "https://da.wikipedia.org/wiki/Sankt_Mari%C3%A6_Kirke_(Aalborg)",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/d/d8/Sankt_Mari%C3%A6_Kirke%2C_Aalborg.jpg/330px-Sankt_Mari%C3%A6_Kirke%2C_Aalborg.jpg",
+"foto": "Foto: Liberaler Humanist, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Sankt_Mari%C3%A6_Kirke%2C_Aalborg.jpg"
+},
+{
+"id": "w167318899",
+"navn": "Vor Frelsers Kirke",
+"type": "Kirke",
+"x": 526,
+"y": 11970,
+"op": 145,
+"tekst": "Vor Frelsers Kirke er beliggende på Annebergvej i Vestbyen i Aalborg på hjørnet til Absalonsgade. Den er bygget efter tegninger af arkitekterne O.P. Momme og L.F. Olesen. Byggeriet startede i 1900, og kirken blev indviet søndag d. 28. september 1902 af biskop Fredrik Nielsen.",
+"wiki": "https://da.wikipedia.org/wiki/Vor_Frelsers_Kirke_(Aalborg)",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/90/VorFrelsersKirke-Aalborg-1.jpg/330px-VorFrelsersKirke-Aalborg-1.jpg",
+"foto": "Foto: Edam66, Public domain",
+"fotoside": "https://commons.wikimedia.org/wiki/File:VorFrelsersKirke-Aalborg-1.jpg"
+},
+{
+"id": "w88867986",
+"navn": "Aalborghus",
+"type": "Slot",
+"x": 10633,
+"y": 12251,
+"op": 79,
+"tekst": "Aalborghus Slot i det centrale Aalborg er opført 1539-53 af Christian III ved Martin Bussert til erstatning af det Aalborghus, som blev ødelagt under Grevens Fejde. Slottet er firelænget og ligger bag volde nær Aalborgs havnefront. Aalborghus er Danmarks eneste bevarede regnskabsslot.",
+"wiki": "https://da.wikipedia.org/wiki/Aalborghus",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/5/5b/Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg/330px-Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg",
+"foto": "Foto: Västgöten, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Aalborghus_Slot%2C_29_april_2008%2C_billede_6.jpg"
+},
+{
+"id": "n1812463627",
+"navn": "Cimbrertyren",
+"type": "Kunstværk",
+"x": 6066,
+"y": 12103,
+"op": 20,
+"tekst": "Cimbrertyren er en skulptur, der står på gaden Vesterbro i Aalborg. Skulpturen blev rejst d. 14. april 1937 og er lavet af Anders Bundgaard. Soklen er tegnet af Alf Cock-Clausen.",
+"wiki": "https://da.wikipedia.org/wiki/Cimbrertyren",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7c/Kimbrertyren.jpg/330px-Kimbrertyren.jpg",
+"foto": "Foto: elchicogris from Alcalá de Henares, España, CC BY-SA 2.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Kimbrertyren.jpg"
+},
+{
+"id": "w1449481736",
+"navn": "Haandværkerhuset",
+"type": "Historisk bygning",
+"x": 6780,
+"y": 11154,
+"op": 79
+},
+{
+"id": "w656125209",
+"navn": "Jernbanebroen over Limfjorden",
+"type": "Bro",
+"x": 2542,
+"y": 5928,
+"op": 53,
+"tekst": "Jernbanebroen over Limfjorden har siden 2003 været det officielle navn for jernbanebroen mellem Aalborg og Nørresundby, der ofte blot kaldes Jernbanebroen.Tidligere hed den Limfjordsbroen ligesom vejbroen af samme navn. Broen forbinder Vendsysselbanen med Randers-Aalborg Jernbane, er enkeltsporet og har en højest tilladt hastighed på 60 km/t.",
+"wiki": "https://da.wikipedia.org/wiki/Jernbanebroen_over_Limfjorden",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/75/Limfjord_2_2004_ubt.jpeg/330px-Limfjord_2_2004_ubt.jpeg",
+"foto": "Foto: Tomasz Sienicki, tsca#sdf.lonestar.org, CC BY 2.5",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Limfjord_2_2004_ubt.jpeg"
+},
+{
+"id": "w7930700",
+"navn": "Jomfru Ane Gade",
+"type": "Seværdighed",
+"x": 7515,
+"y": 11782,
+"op": 26,
+"tekst": "Jomfru Ane Gade – af de lokale ofte blot kaldt Gaden, er en 150 meter lang og forholdsvis smal gågade i det centrale Aalborg, der udelukkende består af mere end 20 restauranter, diskoteker og værtshuse. Gadens flere end 20 restauranter og diskoteker omsætter for ca. 300 mio. kr. om året og har mellem 200 og 300 arbejdspladser.",
+"wiki": "https://da.wikipedia.org/wiki/Jomfru_Ane_Gade",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/4/4c/Jomfru_Ane_Gade%2C_2021.jpg/330px-Jomfru_Ane_Gade%2C_2021.jpg",
+"foto": "Foto: Thomas Dahlstrøm Nielsen, CC BY-SA 4.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Jomfru_Ane_Gade%2C_2021.jpg"
+},
+{
+"id": "w405942890",
+"navn": "Kulturbroen",
+"type": "Bro",
+"x": 2508,
+"y": 5917,
+"op": 53,
+"tekst": "Kulturbro-Aalborg er en gang- og cykelsti monteret på vestsiden af Jernbanebroen over Limfjorden mellem Aalborg og Nørresundby, der blev åbnet 4. marts 2017.",
+"wiki": "https://da.wikipedia.org/wiki/Kulturbro-Aalborg",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/7/7e/Kulturbro-Aalborg_2017-03-07.jpg/330px-Kulturbro-Aalborg_2017-03-07.jpg",
+"foto": "Foto: Staunited, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Kulturbro-Aalborg_2017-03-07.jpg"
+},
+{
+"id": "w344608980",
+"navn": "Limfjordsbroen",
+"type": "Bro",
+"x": 8025,
+"y": 8299,
+"op": 53,
+"tekst": "Limfjordsbroen er en bro der forbinder Nørresundby og Aalborg over Limfjorden. Broen blev indviet 30. marts 1933 under overværelse af op mod 30.000 tilskuere og med deltagelse af Thorvald Stauning.",
+"wiki": "https://da.wikipedia.org/wiki/Limfjordsbroen",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9f/Limfjordsbroen_01.JPG/330px-Limfjordsbroen_01.JPG",
+"foto": "Foto: Leif Jørgensen, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Limfjordsbroen_01.JPG"
+},
+{
+"id": "r9244126",
+"navn": "Utzon Center",
+"type": "Museum",
+"x": 11732,
+"y": 12213,
+"op": 79,
+"tekst": "Utzon Center er et udstillingssted i Aalborg, der blev indviet i maj 2008. Museet udstiller design, arkitektur og kunst, og det er tegnet af Jørn Utzon og sønnen Kim Utzon. Utzon Center blev Jørn Utzons sidste værk inden hans død i november 2008.",
+"wiki": "https://da.wikipedia.org/wiki/Utzon_Center",
+"billede": "https://thumb.wikimedia.org/wikipedia/commons/thumb/9/9c/Utzon_Center%2C_west_side%2C_Aalborg.jpg/330px-Utzon_Center%2C_west_side%2C_Aalborg.jpg",
+"foto": "Foto: Liberaler Humanist, CC BY-SA 3.0",
+"fotoside": "https://commons.wikimedia.org/wiki/File:Utzon_Center%2C_west_side%2C_Aalborg.jpg"
+}
+]
+}

@@ -89,7 +89,7 @@ window.levende = window.levende || {};
   // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
   let steder = [], valgtSted = null, markering = null;
   const stederKlar = fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; return steder; }).catch(() => []);
-  const SYMBOL = { 'Kirke': '✝', 'Slot': '♜', 'Museum': 'M', 'Rådhus': '⌂', 'Historisk bygning': '⌂', 'Udsigt': '◎', 'Ruin': '▲' };
+  const SYMBOL = { 'Kirke': '✝', 'Slot': '♜', 'Museum': 'M', 'Rådhus': '⌂', 'Historisk bygning': '⌂', 'Udsigt': '◎', 'Ruin': '▲', 'Bro': '⌒', 'Park': '♣' };
 
   const nuTid = () => Date.now() / 1000 + forskydning;
 

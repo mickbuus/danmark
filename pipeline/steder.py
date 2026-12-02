@@ -17,8 +17,9 @@ TYPER = [('amenity', 'place_of_worship', 'Kirke', 22), ('building', 'cathedral',
          ('historic', 'castle', 'Slot', 12), ('tourism', 'museum', 'Museum', 12), ('historic', 'monument', 'Monument', 4),
          ('historic', 'memorial', 'Mindesmærke', 3), ('historic', 'ruins', 'Ruin', 2), ('historic', 'building', 'Historisk bygning', 12),
          ('tourism', 'viewpoint', 'Udsigt', 20), ('tourism', 'attraction', 'Seværdighed', 4), ('historic', 'milestone', 'Mindesten', 1),
-         ('tourism', 'artwork', 'Kunstværk', 3), ('historic', 'yes', 'Historisk sted', 6)]
-KUN_MED_ARTIKEL = {'Kunstværk', 'Historisk sted', 'Mindesten'}   # ellers drukner kortet i navnløse skulpturer
+         ('tourism', 'artwork', 'Kunstværk', 3), ('man_made', 'bridge', 'Bro', 8), ('leisure', 'park', 'Park', 2),
+         ('historic', 'yes', 'Historisk sted', 6)]
+KUN_MED_ARTIKEL = {'Kunstværk', 'Historisk sted', 'Mindesten', 'Bro', 'Park'}   # ellers drukner kortet i navnløse skulpturer
 HOEJE = {'Budolfi Kirke': 45, 'Vor Frue Kirke': 35}             # tårne, der stikker op over taghøjden
 ALTID = {"Kong Christian IX's Rytterstatue"}                    # med, selvom der ikke er en artikel
 
@@ -51,7 +52,8 @@ def osm():
     if args.osm: return json.loads(Path(args.osm).read_text())
     v, s, oe, n = k['bbox']; b = f'({s},{v},{n},{oe})'
     q = (f'[out:json][timeout:90];(nwr["tourism"~"^(attraction|museum|viewpoint|artwork)$"]{b};nwr["historic"]{b};'
-         f'nwr["amenity"="place_of_worship"]{b};nwr["building"~"^(church|cathedral|chapel)$"]{b};);out center tags;')
+         f'nwr["amenity"="place_of_worship"]{b};nwr["building"~"^(church|cathedral|chapel)$"]{b};'
+         f'nwr["man_made"="bridge"]["wikidata"]{b};nwr["leisure"="park"]["wikidata"]{b};);out center tags;')
     for url in OVERPASS:
         d = hent_json(url, {'data': q})
         if d: return d
