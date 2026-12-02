@@ -6,19 +6,26 @@
 // foran (en forenklet "intelligent driver model"), sænker farten før sving og venter, hvis en anden bil er i
 // krydset. De kommer ind fra kortets kant eller trækker ud fra en sidegade, og de forsvinder ud over kanten
 // eller parkerer i en sidegade.
+//
+// Kun vejene i og omkring det udsnit, man kigger på, simuleres (live.js melder udsnittet med omraade()), så et
+// kort over en hel by ikke kræver titusindvis af biler. Bilerne kører ud, når de forlader området, og nye kommer
+// ind fra dets kant. Antallet følger vejlængden i området, med et loft.
 window.trafik = (() => {
   // Andel af "fuld myldretid" time for time (0-23). Hverdag har to toppe; weekenden en flad eftermiddag.
   const HVERDAG = [.07, .05, .04, .04, .07, .18, .5, .95, 1, .72, .6, .62, .68, .66, .72, .88, 1, .92, .7, .52, .42, .33, .22, .13];
   const WEEKEND = [.12, .09, .06, .05, .05, .07, .12, .2, .3, .42, .55, .62, .66, .66, .64, .6, .57, .52, .46, .4, .34, .28, .22, .16];
   const PR_KM = 26;                 // biler pr. km vej i fuld myldretid
   const BILLAENGDE = 4.5;           // meter
+  const MAKS_BILER = 700;           // loft, uanset hvor stort et område der vises
+  const GITTER = 1024;              // kortpixels pr. felt i opslagsgitteret over vejene
   const FARVER = [['#f2f2ef', 22], ['#24272b', 17], ['#8c9399', 16], ['#c3c8cc', 14], ['#2f4f7a', 9], ['#a3262a', 7],
     ['#e9e1cf', 4], ['#3e6b4f', 3], ['#5b3b2e', 3], ['#d7a531', 2], ['#4b8fc7', 3]];
   const dag = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Copenhagen', weekday: 'short', hour: 'numeric', minute: 'numeric', hourCycle: 'h23' });
 
   let mPrPx = .1, sinE = Math.SQRT1_2, bredde = 0, hoejde = 0, km = 0, klar = false, paa = true, andel = 1, sidstFjernet = 0;
-  let baner = [], ud = [], ind = [], stoerst = [], grad = [], inde = [], indgange = [], sidegader = [];
+  let baner = [], ud = [], ind = [], stoerst = [], grad = [], inde = [];
   let biler = [], naesteId = 1, sidst = 0, sidstTilfoejet = 0;
+  let gitter = new Map(), omr = null, aktiv = new Set(), aktivListe = [], aktivKm = 0, kantbaner = [], aktivSidegader = [];
   const kryds = new Map();          // knude -> { bil, t }: hvem der er ude i krydset lige nu
 
   const tilfaeldig = liste => { let s = 0; for (const [, v] of liste) s += v; let r = Math.random() * s; for (const [x, v] of liste) if ((r -= v) <= 0) return x; return liste[0][0]; };
@@ -51,25 +58,69 @@ window.trafik = (() => {
       for (const [fra, til, p] of retninger) {
         const g = forskyd(p, e.envejs ? 0 : 1.6);      // tovejsvej: kør i højre side
         const cum = [0]; for (let j = 1; j < g.length; j++) cum.push(cum[j - 1] + Math.hypot(g[j][0] - g[j - 1][0], g[j][1] - g[j - 1][1]));
-        const bane = { nr: baner.length, kant: i, fra, til, jord: g, pkt: g.map(kortpkt), cum, l: cum[cum.length - 1],
-          fart: e.fart / 3.6, vaegt: e.vaegt, biler: [] };
+        const pk = g.map(kortpkt), xs = pk.map(q => q[0]), ys = pk.map(q => q[1]);
+        const bane = { nr: baner.length, kant: i, fra, til, jord: g, pkt: pk, cum, l: cum[cum.length - 1],
+          fart: e.fart / 3.6, vaegt: e.vaegt, biler: [], km: e.m / 1000 / (e.envejs ? 1 : 2),
+          boks: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] };
         baner.push(bane); ud[fra].push(bane);
+        for (let gx = Math.floor(bane.boks[0] / GITTER); gx <= Math.floor(bane.boks[2] / GITTER); gx++)
+          for (let gy = Math.floor(bane.boks[1] / GITTER); gy <= Math.floor(bane.boks[3] / GITTER); gy++) {
+            const n = gx + ',' + gy; if (!gitter.has(n)) gitter.set(n, []); gitter.get(n).push(bane);
+          }
       }
     });
     ind = N.map(() => []); for (const b of baner) ind[b.til].push(b);
     stoerst = ind.map(l => Math.max(0, ...l.map(b => b.vaegt)));
-    // Indgange: baner, der starter i en vejende uden for kortet. Sidegader: hvor biler kan parkere og trække ud.
-    indgange = baner.filter(b => !inde[b.fra] && grad[b.fra] === 1).map(b => [b, b.vaegt]);
-    sidegader = baner.filter(b => b.vaegt <= 1.5 && b.l > 25).map(b => [b, b.l]);
     klar = baner.length > 0;
+    if (klar) saetOmraade([-1e9, -1e9, 1e9, 1e9]);   // indtil live.js melder et udsnit: hele kortet
+  }
+
+  // Det område, der simuleres (kortpixels). Baner, der rører det, er aktive; biler på andre baner fjernes.
+  function saetOmraade(o) {
+    const forrige = omr; omr = o;
+    const ny = new Set();
+    for (let gx = Math.floor(Math.max(o[0], -GITTER) / GITTER); gx <= Math.floor(Math.min(o[2], bredde + GITTER) / GITTER); gx++)
+      for (let gy = Math.floor(Math.max(o[1], -GITTER) / GITTER); gy <= Math.floor(Math.min(o[3], hoejde + GITTER) / GITTER); gy++)
+        for (const b of gitter.get(gx + ',' + gy) || [])
+          if (b.boks[2] >= o[0] && b.boks[0] <= o[2] && b.boks[3] >= o[1] && b.boks[1] <= o[3]) ny.add(b);
+    aktiv = ny; aktivListe = [...ny]; aktivKm = aktivListe.reduce((s, b) => s + b.km, 0);
+    const indeI = q => q[0] >= o[0] && q[0] <= o[2] && q[1] >= o[1] && q[1] <= o[3];
+    // Indgange: baner, der starter uden for området (eller ved kortets kant), og som fører ind i det.
+    kantbaner = aktivListe.filter(b => !indeI(b.pkt[0]) || (!inde[b.fra] && grad[b.fra] === 1)).map(b => [b, b.vaegt]);
+    aktivSidegader = aktivListe.filter(b => b.vaegt <= 1.5 && b.l > 25).map(b => [b, b.l]);
+    // Biler uden for området forsvinder (de er uden for skærmen, fordi området har en margen).
+    const ude = biler.filter(c => !aktiv.has(c.bane));
+    if (ude.length) { for (const c of ude) slip(c); biler = biler.filter(c => aktiv.has(c.bane)); for (const b of baner) if (b.biler.length && !aktiv.has(b)) b.biler.length = 0; }
+    for (const c of biler) if (c.naeste && !aktiv.has(c.naeste)) { c.naeste = null; c.sving = 0; }
+    // Er man hoppet langt (eller er det første gang), fyldes det nye område med det samme.
+    const overlap = forrige ? Math.max(0, Math.min(o[2], forrige[2]) - Math.max(o[0], forrige[0])) * Math.max(0, Math.min(o[3], forrige[3]) - Math.max(o[1], forrige[1])) : 0;
+    if (!forrige || overlap < .5 * (o[2] - o[0]) * (o[3] - o[1])) skalFyldes = true;
+  }
+  let skalFyldes = true;
+  // Fra live.js: det synlige udsnit i kortpixels. Området udvides med en margen og flyttes kun, når udsnittet er
+  // ved at nå kanten af det, eller man har zoomet meget.
+  function omraade(x0, y0, x1, y1) {
+    if (!klar) return;
+    const w = x1 - x0, h = y1 - y0, m = Math.max(.3 * Math.max(w, h), 120 / mPrPx);
+    if (omr && omr[0] > -1e8) {
+      const indre = [omr[0] + m * .4, omr[1] + m * .4, omr[2] - m * .4, omr[3] - m * .4];
+      const iBounds = x0 >= indre[0] && y0 >= indre[1] && x1 <= indre[2] && y1 <= indre[3];
+      const stoerrelse = (omr[2] - omr[0]) / (w + 2 * m);
+      if (iBounds && stoerrelse < 1.8) return;
+    }
+    saetOmraade([x0 - m, y0 - m, x1 + m, y1 + m]);
   }
 
   // Hvor gerne en bil kører fra den ene bane til den næste: vejens klasse, og helst ligeud.
   function vaelg(bane) {
     const muligt = ud[bane.til].filter(b => b.kant !== bane.kant);
-    if (!muligt.length) return inde[bane.til] ? ud[bane.til].find(b => b.kant === bane.kant) || null : null;   // blindgyde: vend; kortets kant: kør ud
-    const [ix, iy] = retning(bane, 1);
-    return tilfaeldig(muligt.map(b => { const [ox, oy] = retning(b, 0), cos = ix * ox + iy * oy; return [b, b.vaegt ** 1.5 * (cos > .7 ? 1 : cos > -.2 ? .45 : .12)]; }));
+    let valgt;
+    if (!muligt.length) valgt = inde[bane.til] ? ud[bane.til].find(b => b.kant === bane.kant) || null : null;   // blindgyde: vend; kortets kant: kør ud
+    else {
+      const [ix, iy] = retning(bane, 1);
+      valgt = tilfaeldig(muligt.map(b => { const [ox, oy] = retning(b, 0), cos = ix * ox + iy * oy; return [b, b.vaegt ** 1.5 * (cos > .7 ? 1 : cos > -.2 ? .45 : .12)]; }));
+    }
+    return valgt && aktiv.has(valgt) ? valgt : null;   // fører vejen ud af området, kører bilen ud
   }
   // Hvor skarpt svinget i enden af banen er (0 = ligeud, 2 = vending).
   function sving(bane, naeste) {
@@ -87,14 +138,15 @@ window.trafik = (() => {
     const dele = Object.fromEntries(dag.formatToParts(new Date(nu * 1000)).map(d => [d.type, d.value]));
     const profil = dele.weekday === 'Sat' || dele.weekday === 'Sun' ? WEEKEND : HVERDAG;
     const t = +dele.hour, f = +dele.minute / 60, tid = profil[t] * (1 - f) + profil[(t + 1) % 24] * f;
-    return Math.round(km * PR_KM * tid * andel);   // andel: færre biler på langsomme enheder (sættes af live.js)
+    return Math.round(Math.min(aktivKm * PR_KM, MAKS_BILER) * tid * andel);   // andel: færre biler på langsomme enheder (sættes af live.js)
   }
 
   // Er der plads til en ny bil på banen ved position s?
   const ledig = (bane, s) => bane.biler.every(c => Math.abs(c.s - s) > 9);
 
   function fyld(antal) {   // første gang: læg bilerne ud på vejene med det samme
-    const valg = baner.map(b => [b, b.l * b.vaegt ** 1.4]);   // flest på de store veje
+    const valg = aktivListe.map(b => [b, b.l * b.vaegt ** 1.4]);   // flest på de store veje
+    if (!valg.length) return;
     for (let i = 0, forsoeg = 0; i < antal && forsoeg < antal * 5; forsoeg++) {
       const b = tilfaeldig(valg), s = Math.random() * b.l;
       if (!ledig(b, s)) continue;
@@ -106,21 +158,22 @@ window.trafik = (() => {
 
   function skridt(dt, nu, tid) {
     const oensket = maal(nu);
-    if (!biler.length) fyld(oensket);
+    if (skalFyldes) { skalFyldes = false; if (biler.length < oensket * .6) fyld(oensket - biler.length); }
     // Nye biler: fra kortets kant (mest) eller ud fra en parkeringsplads i en sidegade.
     if (biler.length < oensket && tid - sidstTilfoejet > 250 / Math.max(oensket - biler.length, 1)) {
       sidstTilfoejet = tid;
-      if (indgange.length && Math.random() < .78) { const b = tilfaeldig(indgange); if (ledig(b, 0)) { const c = nyBil(b, 0); biler.push(c); b.biler.push(c); } }
-      else if (sidegader.length) { const b = tilfaeldig(sidegader), s = b.l * (.2 + Math.random() * .6); if (ledig(b, s)) { const c = nyBil(b, s); c.v = 0; biler.push(c); b.biler.push(c); } }
+      if (kantbaner.length && Math.random() < .78) { const b = tilfaeldig(kantbaner); if (ledig(b, 0)) { const c = nyBil(b, 0); biler.push(c); b.biler.push(c); } }
+      else if (aktivSidegader.length) { const b = tilfaeldig(aktivSidegader), s = b.l * (.2 + Math.random() * .6); if (ledig(b, s)) { const c = nyBil(b, s); c.v = 0; biler.push(c); b.biler.push(c); } }
     }
     // Langt flere biler end ønsket (fx når andelen er sat ned på en telefon): fjern en ad gangen, ikke alle på én gang.
     if (biler.length > oensket * 1.15 + 3 && tid - sidstFjernet > 150) {
       sidstFjernet = tid; const c = biler.splice(Math.floor(Math.random() * biler.length), 1)[0];
       slip(c); c.bane.biler.splice(c.bane.biler.indexOf(c), 1);
     }
-    for (const b of baner) b.biler.sort((x, y) => y.s - x.s);     // forreste bil først
+    for (const b of aktivListe) if (b.biler.length > 1) b.biler.sort((x, y) => y.s - x.s);     // forreste bil først
     const fjern = new Set();
-    for (const b of baner) {
+    for (const b of aktivListe) {
+      if (!b.biler.length) continue;
       b.biler.forEach((c, i) => {
         const foran = b.biler[i - 1];
         let afstand = 1e9, vForan = 0;
@@ -169,7 +222,7 @@ window.trafik = (() => {
       if (c.holder != null && c.bane.fra === c.holder && c.s > 3) slip(c);
     }
     if (fjern.size) { for (const c of fjern) slip(c); biler = biler.filter(c => !fjern.has(c)); }
-    for (const b of baner) b.biler.length = 0;
+    for (const b of aktivListe) b.biler.length = 0;
     for (const c of biler) c.bane.biler.push(c);
   }
 
@@ -194,13 +247,13 @@ window.trafik = (() => {
     .then(r => { if (r) byg(r[0], r[1]); }).catch(() => {});
 
   return {
-    opdater, sted,
-    get info() { return { baner: baner.length, indgange: indgange.length, sidegader: sidegader.length, km: +km.toFixed(1), maal: klar ? maal(Date.now() / 1000) : 0, kryds: kryds.size }; },
+    opdater, sted, omraade,
+    get info() { return { baner: baner.length, aktive: aktivListe.length, km: +km.toFixed(1), aktivKm: +aktivKm.toFixed(1), maal: klar ? maal(Date.now() / 1000) : 0, kryds: kryds.size }; },
     get biler() { return paa ? biler : []; },
     get klar() { return klar; },
     get paa() { return paa; },
     get andel() { return andel; },
     set andel(v) { andel = Math.min(Math.max(v, .05), 1); },
-    set paa(v) { paa = !!v; if (!paa) { biler = []; kryds.clear(); for (const b of baner) b.biler.length = 0; } },
+    set paa(v) { paa = !!v; if (!paa) { biler = []; kryds.clear(); for (const b of baner) b.biler.length = 0; } else skalFyldes = true; },
   };
 })();

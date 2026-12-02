@@ -9,6 +9,9 @@ Grafen: knuder er kryds og vejender, kanter er vejstykker imellem dem med punkte
 import argparse, json, math, time, urllib.parse, urllib.request
 from collections import Counter
 from pathlib import Path
+import sys
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / 'live'))
+from kort import Kort
 
 ROOT = Path(__file__).resolve().parent.parent
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
@@ -31,9 +34,7 @@ o, kx, ky, m = k['px']['origo'], k['px']['x'], k['px']['y'], k['meterPrPixel']
 sin_e = math.sin(math.radians(k['elevationDeg']))
 
 
-def px(lon, lat):
-    a, b = lon - o[0], lat - o[1]
-    return kx[0] * a + kx[1] * b + kx[2], ky[0] * a + ky[1] * b + ky[2]
+px = Kort(mappe / 'kort.json').px      # præcis omregning via UTM (samme kode som live-tjenesten)
 
 
 def meter(p, q):

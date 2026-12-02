@@ -60,7 +60,7 @@ def vand(x0, y0, w, h):
 
 def kortdata(by):
     """Det, hjemmesiden og live-tjenesten skal vide om kortet: størrelse og omregning fra længde/bredde til
-    kortpixels. Kortet er så lille, at en lineær tilnærmelse rammer inden for en brøkdel af en pixel."""
+    kortpixels, både præcist via UTM og som lineær tilnærmelse (til ældre kode og som reserve)."""
     from pyproj import Transformer
     c = by.cfg
     til_ll = Transformer.from_crs(25832, 4326, always_xy=True)
@@ -81,4 +81,9 @@ def kortdata(by):
             'elevationDeg': c['elevationDeg'], 'center': [c['center']['lon'], c['center']['lat']],
             'bbox': [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())],
             # x = px.x[0] * (lon - origo[0]) + px.x[1] * (lat - origo[1]) + px.x[2], og tilsvarende for y
-            'px': {'origo': [lon0, lat0], 'x': [float(v) for v in ax], 'y': [float(v) for v in ay]}}
+            'px': {'origo': [lon0, lat0], 'x': [float(v) for v in ax], 'y': [float(v) for v in ay]},
+            # Præcis omregning (bruges, når den findes): (E, N) i UTM32/ETRS89 ved terrænhøjden z0 ->
+            # x = (E - E0) / meterPrPixel + x0,  y = y0 - (N - N0) * sin(elevation) / meterPrPixel
+            # Et punkt h meter over z0 ligger h * cos(elevation) / meterPrPixel pixels højere.
+            'utm': {'zone': 32, 'E0': float(E0), 'N0': float(N0), 'x0': by.bredde / 2 - b, 'y0': by.hoejde / 2 - b,
+                    'z0': c['center'].get('terraenDvr90', 0)}}
