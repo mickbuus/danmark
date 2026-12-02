@@ -280,9 +280,9 @@ som ét kort under navnet `aalborg`. Ikke i drift.**
 - `bash lokal/send_fliser.sh out/<by>/web <mappe i indbakken>` sender med rsync over SSH fra en lille
   Alpine-container. Nøglen `%USERPROFILE%\.ssh\levendekort_fliser` monteres skrivebeskyttet; serverens værtsnøgle
   gemmes i Docker-volumenet `levendekort-ssh` (ED25519, gemt ved første forbindelse).
-- **Blokeret:** nøglen er beskyttet med en adgangskode, så den kan ikke bruges uden én, der skriver den. Serveren
-  svarer "Permission denied (publickey)". Brugeren skal fjerne adgangskoden (`ssh-keygen -p -f
-  %USERPROFILE%\.ssh\levendekort_fliser`) eller lave en ny nøgle uden adgangskode til formålet.
+- Afprøvet 2/12 med det samlede kort (efter at brugeren fjernede nøglens adgangskode): `bash lokal/send_fliser.sh
+  out/aalborg-samlet/web-ny aalborg-samlet` sendte 1.521 filer (51 MB) til `indbakke/aalborg-samlet/` på 8 s; en ny
+  tør kørsel med `--checksum` fandt intet at sende, så serverens kopi er identisk. Fliserne er ikke lagt i drift.
 
 
 ## Kendte fejl i kortet
