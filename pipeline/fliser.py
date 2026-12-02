@@ -8,7 +8,7 @@ Har byen kun et gammelt out/<by>/kort.png, deles det først op i fliser.
 
 Fliserne lægges i web/<by>/fliser/<udgave>/, hvor udgaven er et fingeraftryk af kortet. Et nyt kort får dermed nye
 adresser, så browsere aldrig blander gemte fliser fra et gammelt kort ind i det nye. web/<by>/kort.json fortæller,
-hvilken udgave der gælder. Findes out/<by>/terraen.png (terraen.py), kopieres det med som terraen.png og beskrives
+hvilken udgave der gælder. Findes out/<by>/terraen.png (terraen.py), kopieres det og terraen.json med og beskrives
 i kort.json under "terraen".
 """
 import json, math, shutil
@@ -116,6 +116,7 @@ assert (data['bredde'], data['hoejde']) == (w, h), f'kortets størrelse ({w} x {
 if (by.ud / 'terraen.png').exists() and by.cfg.get('terraen'):
     t = json.loads((by.ud / 'terraen.json').read_text())
     shutil.copy(by.ud / 'terraen.png', maal / 'terraen.png')
+    shutil.copy(by.ud / 'terraen.json', maal / 'terraen.json')
     # z (meter, DVR90) i det flade kortpunkt (x, y_flad) = terraen.png[(y_flad - y0) / skridt, (x - x0) / skridt]
     # * skala + nul; et køretøj i (E, N) vises i y = y_flad - (z - z0) * cos(elevation) / meterPrPixel.
     data['terraen'] = {'fil': 'terraen.png', 'skridt': t['skridt'], 'x0': t['x0'], 'y0': t['y0'], 'skala': t['skala'],
