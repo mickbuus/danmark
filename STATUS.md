@@ -43,7 +43,7 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 
 ## Ikke afprøvet
 
-- **Køretøjer, vejnet, husmaske og skilte på terrænet** (2/12, venter på terrængitteret): kortet viser bakker
+- **Køretøjer, vejnet, husmaske og skilte på terrænet** (2/12, i drift; terræn -1,8 til 50,6 m fra DHM): kortet viser bakker
   løftet ca. 6,6 px pr. meter over z0 (Nørresundby NØ ligger 40-46 m: ca. 260 px). Uden gitter lander biler i
   parken, på den anden side af vejen og bag en husmaske, der ligger for langt nede. `live/kort.py` løfter nu
   punkter med `web/<by>/terraen.bin` (fra `drift/terraen_web.py`, som `udgiv.sh` kører, når pc'en sender

@@ -39,5 +39,16 @@
   "y0": 8896.0,
   "z0": 3
  },
- "fliser": "/kort/fliser/5a39cfef1e/kort.dzi"
+ "fliser": "/kort/fliser/5a39cfef1e/kort.dzi",
+ "terraen": {
+  "fil": "terraen.bin",
+  "x0": -768,
+  "y0": -768,
+  "skridt": 64,
+  "bredde": 275,
+  "hoejde": 303,
+  "skala": 0.01,
+  "nul": -10.0,
+  "kilde": "dhm-mappe"
+ }
 }
