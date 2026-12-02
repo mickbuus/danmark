@@ -86,6 +86,9 @@ def blaagroen(billede):
     return (d[..., 0] < 45) & (d[..., 1] < 14) & (d[..., 2] < 14)
 
 
+BAAND = 1024
+
+
 def laeg_vand(kort, raa_maske):
     """Læg den faste vandflade ind. Fotoets vandkant bestemmer, hvor der er vand - modellen kan finde på at
     tegne huse ude i fjorden, og de skal dækkes. Lige ved kajen (få pixels) følger vandet dog modellens egen
@@ -98,13 +101,19 @@ def laeg_vand(kort, raa_maske):
         cv2.fillPoly(lige, [cv2.approxPolyDP(omrids, 7, True)], 255)
     raa_maske = cv2.dilate(lige, np.ones((17, 17), np.uint8))
     naer = cv2.dilate(raa_maske, np.ones((13, 13), np.uint8)) > 0
-    m = ((raa_maske > 0) | (blaagroen(kort) & naer)).astype(np.uint8)
+    # I bånd på BAAND rækker: et samlet kort (16.256 x 18.048 px) har ikke plads i hukommelsen som hele float-billeder.
+    blaa = np.zeros((h, w), bool)
+    for y in range(0, h, BAAND): blaa[y:y + BAAND] = blaagroen(kort[y:y + BAAND])
+    m = ((raa_maske > 0) | (blaa & naer)).astype(np.uint8)
     n, maerker = cv2.connectedComponents(m, connectivity=4)
     med = np.zeros(n, bool); med[np.unique(maerker[raa_maske > 0])] = True; med[0] = False
     maske = cv2.morphologyEx(med[maerker].astype(np.uint8) * 255, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
     cv2.imwrite(str(by.ud / 'vand-tegnet.png'), maske)
-    a = (cv2.GaussianBlur(maske, (0, 0), 1.2).astype(np.float32) / 255)[..., None]
-    return (kort * (1 - a) + vand(0, 0, w, h).astype(np.float32) * a).astype(np.uint8)
+    a8 = cv2.GaussianBlur(maske, (0, 0), 1.2)
+    for y in range(0, h, BAAND):      # vandfladen afhænger kun af de globale koordinater, så båndene mødes uden kant
+        a = (a8[y:y + BAAND].astype(np.float32) / 255)[..., None]; hb = a.shape[0]
+        kort[y:y + hb] = (kort[y:y + hb] * (1 - a) + vand(0, y, w, hb).astype(np.float32) * a).astype(np.uint8)
+    return kort
 
 
 rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
