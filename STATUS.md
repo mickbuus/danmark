@@ -283,6 +283,18 @@ som ét kort under navnet `aalborg`. Ikke i drift.**
 - Afprøvet 2/12 med det samlede kort (efter at brugeren fjernede nøglens adgangskode): `bash lokal/send_fliser.sh
   out/aalborg-samlet/web-ny aalborg-samlet` sendte 1.521 filer (51 MB) til `indbakke/aalborg-samlet/` på 8 s; en ny
   tør kørsel med `--checksum` fandt intet at sende, så serverens kopi er identisk. Fliserne er ikke lagt i drift.
+- Terrængitter til det samlede kort (2/12 kl. 23): `terraen.py --by aalborg-samlet --kilde dhm-mappe --mappe out/dhm`
+  (blokken `DTM_10km_632_55`; config.json er uændret, så dets rå celler ikke laves om). -1,9 til 50,9 m, ingen huller.
+  `terraen.png` og `terraen.json` er sendt med fliserne til `indbakke/aalborg-samlet/` (kontrolleret med
+  `--checksum`). Gitteret er i kortets flade pixels, samme ramme som `utm` i `kort.json`. `fliser.py` kopierer nu
+  også `terraen.json` med, så det følger med `aalborg-stor`.
+
+**Natten 2.-3/12: hele Aalborg tegnes (gren `aalborg-nat`).** `lokal/nat.sh aalborg-stor 06:45` kører skjult:
+rå celler og tegning i bidder på 300 celler i ringenes rækkefølge (`lokal/ringe.py`: ring 1 Nørresundby til
+lufthavnen og Kvickly samt Vestbyen og Hasseris, 4.492 celler; ring 2 Vejgaard, Sofiendal, Frydendal,
+Grønlandshavnen, 1.814; ring 3 Aalborg SV, Aalborg Øst, Tranders, universitetshospitalet, 1.920), indefra og ud.
+Rene vandceller springes over. Hver anden time samler `lokal/saml.sh` og sender til `indbakke/aalborg-stor/`.
+Logs: `out/aalborg-stor/nat.log`, `saml.log`.
 
 
 ## Kendte fejl i kortet
