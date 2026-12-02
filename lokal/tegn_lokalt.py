@@ -97,10 +97,36 @@ TEGN_TIL = Path(os.environ['TEGN_TIL']) if os.environ.get('TEGN_TIL') else None
 if TEGN_TIL:
     TEGN_TIL.mkdir(parents=True, exist_ok=True)
     INDSTILLINGER = INDSTILLINGER[:1]
-    filer = [f for f in filer if not (TEGN_TIL / f'{f.stem}.png').exists()]
+    # ORDEN=<fil>: tegn kun cellerne i filen (navne som 12_40, adskilt af mellemrum/linjeskift) og i den rækkefølge
+    if os.environ.get('ORDEN'):
+        orden = Path(os.environ['ORDEN']).read_text().split()
+        efter_navn = {f.stem: f for f in filer}
+        filer = [efter_navn[c] for c in orden if c in efter_navn]
+    vandfil = TEGN_TIL.parent / 'vandceller.txt'
+    kendt_vand = set(vandfil.read_text().split()) if vandfil.exists() else set()
+    filer = [f for f in filer if not (TEGN_TIL / f'{f.stem}.png').exists() and f.stem not in kendt_vand]
     print(f'{len(filer)} celler mangler at blive tegnet', flush=True)
+# SPRING_VAND=0.97: spring celler over, hvor mindst den andel af det rå foto er åbent vand (mørkt, roligt, ikke
+# rødligt; samme kendetegn som vand.py). Vandet tegnes aldrig af modellen, så de celler er spild af tid. Bruges kun med
+# TEGN_TIL; de oversprungne skrives i <TEGN_TIL>/../vandceller.txt.
+SPRING_VAND = float(os.environ.get('SPRING_VAND', '0') or 0)
+
+
+def vandandel(bgr):
+    lille = cv2.resize(bgr, None, fx=.25, fy=.25, interpolation=cv2.INTER_AREA)
+    g = cv2.cvtColor(lille, cv2.COLOR_BGR2GRAY).astype(np.float32)
+    b, gr, r = [lille[..., i].astype(np.float32) for i in range(3)]
+    mid = cv2.blur(g, (9, 9)); spr = np.sqrt(np.maximum(cv2.blur(g * g, (9, 9)) - mid ** 2, 0))
+    return float(((mid > 25) & (mid < 125) & (spr < 6) & (b >= r - 2) & (gr >= r - 2)).mean())
+
+
 for nr, fil in enumerate(filer, 1):
     bgr = cv2.imread(str(fil))
+    if bgr is None: print(f'{fil.stem}: kan ikke læses, springes over', flush=True); continue
+    if TEGN_TIL and SPRING_VAND and vandandel(bgr) >= SPRING_VAND:
+        with open(TEGN_TIL.parent / 'vandceller.txt', 'a') as v: v.write(fil.stem + '\n')
+        print(f'{nr}/{len(filer)} {fil.stem}: vand, springes over', flush=True)
+        continue
     original = bgr
     # FJERN_BILER=1: mal fotoets køretøjer ud (biler.py), før kanter og udgangsbillede laves
     if os.environ.get('FJERN_BILER'):

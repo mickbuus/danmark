@@ -11,7 +11,10 @@ ROD=$(pwd -W 2>/dev/null || pwd)
 if command -v powershell.exe >/dev/null; then
   powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$ROD/lokal/vaagen.ps1" "$(cat /proc/$$/winpid 2>/dev/null || echo $$)" &
 fi
-MSYS_NO_PATHCONV=1 docker run --rm --gpus all -v levendekort-modeller:/modeller \
+# ORDEN=<fil i out/<by>/>: kun de celler, i den rækkefølge. SPRING_VAND=0.97: spring rene vandceller over.
+# CONTAINER=<navn>: giv containeren et navn, så den kan stoppes udefra (docker stop <navn>).
+MSYS_NO_PATHCONV=1 docker run --rm ${CONTAINER:+--name "$CONTAINER"} --gpus all -v levendekort-modeller:/modeller \
+  ${ORDEN:+-e ORDEN="/by/$ORDEN"} -e SPRING_VAND="${SPRING_VAND:-}" \
   -v "$ROD/out/$BY/raa:/ind:ro" -v "$ROD/out/$BY:/by" -v "$ROD/$(dirname "$LORA_FIL"):/lora:ro" \
   -v "$ROD/lokal/tegn_lokalt.py:/app/tegn_lokalt.py:ro" -v "$ROD/lokal/biler.py:/app/biler.py:ro" \
   -e TEGN_TIL=/by/tegnet -e UD=/by/lokal-log \
