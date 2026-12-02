@@ -77,7 +77,7 @@ def kortdata(by):
     # Det ses ikke, men skal kortene meget større, bør omregningen på siden og i live/ have et andengradsled.
     if fejl >= 1: print(f'advarsel: lineær omregning afviger {fejl:.1f} px')
     assert fejl < 3, f'lineær omregning afviger {fejl:.1f} px'
-    return {'by': by.slug, 'navn': c['navn'], 'bredde': by.bredde - 2 * b, 'hoejde': by.hoejde - 2 * b, 'meterPrPixel': by.m,
+    return {'by': c.get('web', by.slug), 'navn': c['navn'], 'bredde': by.bredde - 2 * b, 'hoejde': by.hoejde - 2 * b, 'meterPrPixel': by.m,
             'elevationDeg': c['elevationDeg'], 'center': [c['center']['lon'], c['center']['lat']],
             'bbox': [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())],
             # x = px.x[0] * (lon - origo[0]) + px.x[1] * (lat - origo[1]) + px.x[2], og tilsvarende for y
