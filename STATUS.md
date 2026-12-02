@@ -148,6 +148,33 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
   Rettet: `lokal/tegn_by.sh` starter `lokal/vaagen.ps1`, som beder Windows holde sig vågen (SetThreadExecutionState),
   så længe tegningen kører (afprøvet: Windows accepterer det, og vagten stopper selv bagefter; ikke afprøvet en hel nat).
   Windows Update kan stadig genstarte pc'en; sæt evt. aktive timer i Windows Update, før en lang kørsel.
+
+**Nørresundby version 2 (2/12 aften): ny vandmaske, klar til drift fra grenen `data-noerresundby`.**
+- Brugeren så v1 og bad om tre rettelser: den yderste grå stribe fjord mod vest og bugten mod nordvest var ikke
+  vand; husenes skygger på vandet ved Aalborg-kajen (mørke trapper) og havnebassinet i Nørresundby (mørk firkant)
+  var ikke vand; mørke klatter ved kysten mod nordvest.
+- Årsag: `vand.py` fandt kun vand ud fra fotoets farve og ro. Den yderste stribe er fra et lysere foto, skyggerne
+  er for mørke, og klatterne hang ikke sammen med den store vandflade.
+- Rettet i `pipeline/vand.py`: OpenStreetMaps kystlinje deler kortet i områder, og et område er vand, hvis fotoet
+  siger vand i mindst 30 % af det; søer/bassiner kommer med som polygoner. Fra fotoet trækkes kun det fra, der er
+  tydeligt lysere end vandet omkring (målt kun hvor fotoet selv viser vand) eller uroligt: broer, både, moler.
+  Vandfladen (kote 0) er rykket Z0/tan(45°) = 3 m mod syd (ca. 20 px), fordi kortet viser jorden i kote 3.
+  OSM-data gemmes i `out/<by>/osm-vand.json`; `--uden-osm` giver den gamle maske, `--hent` henter igen.
+  Overpass (overpass-api.de) var overbelastet ("502, request queue is full") og svarede først efter et par forsøg;
+  de to andre servere svarede slet ikke.
+- Ingen celler er tegnet om: alle tre fejl lå i vandmasken, og mosaikken lægger den faste vandflade over det,
+  masken dækker. Kontrolleret v1 mod v2 på de berørte steder. `mosaik.py` og `fliser.py --maal out/noerresundby/v2`
+  kørt; 1.094 fliser. Oversigt: `out/noerresundby/v2/oversigt_foto_v1_v2.jpg` og `oversigt_kort.jpg`.
+- Tilbage: kanterne mellem bådene i havnebassinet er lidt takkede (bådene holdes uden for vandet); lidt mudderbred i
+  bugten mod nordvest er gråbrun (lys mudder på fotoet); to små damme mod øst er vand (de findes i OSM og fotoet).
+  Aalborg midtby er ikke kørt med den nye `vand.py` (dens `vand.png` er fra data-aalborg og uændret).
+- Grenen `data-noerresundby` (uden fælles historie, som `data-aalborg`): `web/noerresundby/` med fliserne,
+  `kort.json`, `forside.jpg` og `kilder-skraafoto.json` samt en README. På serveren:
+  `git fetch origin data-noerresundby && git archive origin/data-noerresundby web | tar -x -C .` i `/opt/levendekort`.
+  Afprøvet på pc'en: arkivet indeholder alle 1.094 fliser, identiske med `out/noerresundby/v2`. Bemærk: det er kun
+  kortet. Byens side (`web/noerresundby/index.html`, `veje.json`, `skjul.png`, `steder.json` m.m.) og forsidens
+  Danmarkskort mangler stadig, så byen vises ikke på levendekort.dk, før de er lavet.
+
 - Forbedringsforsøg på 8 faste celler (`lokal/sammenlign_saet.sh <navn>`, celler i `out/lokal/saet/ind`, version 1
   som grundlinje): forsøg A (DPM++ 2M Karras, 40 skridt, kantlås 1,0, farvelås 0,4, guidance 7, prompt med
   tagdetaljer og p-pladsstriber) gav næsten ingen forskel og fik modellen til at digte solceller: ikke bedre.
