@@ -1,0 +1,33 @@
+{
+  "navn": "Aalborg",
+  "center": {
+    "lat": 57.054029394,
+    "lon": 9.919909225,
+    "terraenDvr90": 3
+  },
+  "meterPrPixel": 0.1075,
+  "elevationDeg": 45,
+  "celle": 1024,
+  "overlap": 128,
+  "kolonner": 18,
+  "raekker": 20,
+  "skraafoto": {
+    "collection": "skraafotos2025",
+    "direction": "north"
+  },
+  "beskaer": 128,
+  "web": "aalborg",
+  "samlet": {
+    "aalborg": {
+      "by": "aalborg",
+      "x": 6273,
+      "y": 10498,
+      "note": "Aalborg-kortets beskårne hjørne i dette korts beskårne pixels; dets tegnede celler (OpenAI) bruges, hvor de findes"
+    },
+    "noerresundby": {
+      "by": "noerresundby",
+      "raekker": "0-13",
+      "note": "samme gitter: Nørresundbys celler k_r bruges uændret"
+    }
+  }
+}

@@ -200,6 +200,32 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
   Forsøg B (LoRA 1,6, farvelås 0,6) nåede ikke at køre (docker-kaldet fejlede før genstarten, årsag ikke fundet).
   Ikke prøvet endnu: LoRA rang 64 med flere skridt, andre vægte for de to ControlNet, Aalborg midtby lokalt.
 
+**Samlet Aalborg-kort (2/12 aften, gren `aalborg-samlet`, data på `data-aalborg-samlet`): Aalborg og Nørresundby
+som ét kort under navnet `aalborg`. Ikke i drift.**
+- `byer/aalborg-samlet/config.json`: Nørresundbys gitter (18 kolonner) forlænget til 20 rækker; centrum flyttet
+  2.688 px mod syd, så Nørresundbys 252 celler k_r bruges uændret (kontrolleret: gitteret passer på 0,0003 px).
+  16.000 x 17.792 px efter beskæring (254 px længere mod syd end Aalborgs sydkant, fordi gitteret vokser i hele
+  rækker). Nøglen `"web": "aalborg"` giver navnet i `kort.json`.
+- Aalborg-kortet ligger ved (6273, 10498) i det samlede korts beskårne pixels, regnet ud fra de to configs (præcist
+  6272,89 / 10497,97; samme projektion og målestok, ingen skalering). Kontrolleret med `utm` i begge `kort.json`.
+  Brugerens målte 0,03 % i målestok skyldtes den lineære tilnærmelse.
+- Aalborg-delen er OpenAI-cellerne fra `data-aalborg`, samlet med `mosaik.py --by aalborg` (rå celler hentet igen);
+  resultatet afviger 3,6/255 i gennemsnit fra kortet i drift (WebP-komprimering). Dets `kort-uden-vand.png` lægges
+  ind af `mosaik.py` (nøglen `samlet` i opsætningen), blødt ud over 150 px inde på Aalborg-kortet; derefter lægges
+  vandet ud én gang over det hele, så mønsteret er ét. `mosaik.py` lægger nu vand i bånd af 1.024 rækker (før:
+  hele kortet på én gang; døde af hukommelsesmangel ved 16.256 x 18.048 px).
+- 68 nye celler tegnet lokalt (rækkerne 14-19 vest og øst for Aalborg og række 19 under det; listen i
+  `out/aalborg-samlet/lokale-celler.txt`), 20 min. `vand.py` med OSM-kystlinjen på hele kortet (18,3 % vand).
+- Skel: i vandet ses de ikke; over land (vest-, øst- og sydkanten og nordvesthjørnet ved havnefronten) fortsætter
+  gaderne over skellet; enkelte steder ses en svag slørring, hvor de to tegninger af samme hus ikke er ens.
+  Oversigt: `out/aalborg-samlet/oversigt_skel.jpg` (rød ramme = OpenAI-kortets kant, orange = udblødning over land,
+  blå = nye lokale celler), udsnit i fuld opløsning: `oversigt_skel_udsnit.jpg` og `oversigt_skel_udsnit2.jpg`.
+- `kort.json` har `utm` (fra `main`). Den lineære reserve `px` rammer op til 2,7 px skævt på dette kort.
+- **Før drift:** `veje.json`, `skjul.png`, `tage.png`, `steder.json`, `vinduer.json` og `sne.png` i `web/aalborg/` er
+  i det gamle korts pixels og skal laves igen (se README på `data-aalborg-samlet`); `web/noerresundby/` bliver
+  overflødig; forsidens Danmarkskort skal laves om.
+- Overpass var igen overbelastet (502/504); OSM-data blev hentet med curl og gemt i `out/aalborg-samlet/osm-vand.json`.
+
 
 ## Kendte fejl i kortet
 
