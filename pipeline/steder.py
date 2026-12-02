@@ -36,7 +36,7 @@ o, kx, ky = k['px']['origo'], k['px']['x'], k['px']['y']
 loeft = math.cos(math.radians(k['elevationDeg'])) / k['meterPrPixel']
 
 
-px = Kort(mappe / 'kort.json').px      # præcis omregning via UTM (samme kode som live-tjenesten)
+KORT = Kort(mappe / 'kort.json'); px = KORT.px      # præcis omregning via UTM og terræn (samme kode som live-tjenesten)
 
 
 def hent_json(url, data=None, forsoeg=4):
@@ -84,10 +84,10 @@ for e in osm()['elements']:
     except (ValueError, IndexError):
         if t.get('building:levels', '').isdigit(): h = int(t['building:levels']) * 3.1 + 2
     h = HOEJE.get(navn, h)
-    x, y = px(pos['lon'], pos['lat'])
+    x, y = px(pos['lon'], pos['lat']); yf = KORT.px_flad(pos['lon'], pos['lat'])[1]   # yf: uden terræn (til stempelkortets afstand)
     if not (0 <= x <= k['bredde'] and 0 <= y <= k['hoejde']): continue
     set_navne.add(navn)
-    steder.append({'id': f'{e["type"][0]}{e["id"]}', 'navn': navn, 'type': typ, 'x': round(x), 'y': round(y),
+    steder.append({'id': f'{e["type"][0]}{e["id"]}', 'navn': navn, 'type': typ, 'x': round(x), 'y': round(y), 'yf': round(yf),
                    'op': round(h * loeft), '_artikel': artikel, '_wikidata': t.get('wikidata')})
 
 # Artikler på dansk Wikipedia: via OSM's wikipedia-mærke, ellers via Wikidata.

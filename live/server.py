@@ -145,8 +145,8 @@ async def hent_fly(app, by):
         if a.get('lat') is None or a.get('t') == 'TWR' or a.get('seen_pos', 99) > 30: continue
         hoejde = a.get('alt_geom', a.get('alt_baro'))
         hoejde_m = 0 if hoejde in (None, 'ground') else max(float(hoejde) * FOD, 0)
-        x, y = k.px(a['lon'], a['lat'])
-        op = k.hoejde_px(hoejde_m)
+        x, y = k.px_flad(a['lon'], a['lat'])            # flyets højde er over havet, ikke over terrænet
+        op = k.hoejde_px(hoejde_m - (k.utm or {}).get('z0', 0))
         if not (k.indenfor(x, y, 3000) or k.indenfor(x, y - op, 1500)): continue
         fart = float(a.get('gs') or 0) * KNOB
         kurs = a.get('track', a.get('true_heading', 0)) or 0

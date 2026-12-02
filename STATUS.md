@@ -43,6 +43,12 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 
 ## Ikke afprøvet
 
+- **Køretøjer, vejnet, husmaske og skilte på terrænet** (2/12, venter på terrængitteret): kortet viser bakker
+  løftet ca. 6,6 px pr. meter over z0 (Nørresundby NØ ligger 40-46 m: ca. 260 px). Uden gitter lander biler i
+  parken, på den anden side af vejen og bag en husmaske, der ligger for langt nede. `live/kort.py` løfter nu
+  punkter med `web/<by>/terraen.bin` (fra `drift/terraen_web.py`, som `udgiv.sh` kører, når pc'en sender
+  terraen.png og terraen.json med); veje.py, skjul.py og steder.py skal køres igen bagefter.
+
 - **Fliser uden for git** (2/12): `drift/udgiv.sh` lægger et kort fra indbakken i `/opt/levendekort-data/fliser/`,
   som vises under `/kort/fliser/`. Aalborg-kortet kører nu sådan (udgave 5a39cfef1e, lavet af den nye blokvise
   `fliser.py`); de gamle fliser i git er fjernet.

@@ -34,3 +34,10 @@ open(sys.argv[2], 'w').write(json.dumps(k, ensure_ascii=False, indent=1))
 EOF
 [ -f "$ind/forside.jpg" ] && cp "$ind/forside.jpg" "web/$by/forside.jpg"
 echo "web/$by/kort.json peger nu på /kort/fliser/$udgave/kort.dzi"
+# Terrænhøjder (fra pipeline/terraen.py), så busser, vejnet, husmaske og skilte løftes op på bakkerne.
+if [ -f "$ind/terraen.png" ] && [ -f "$ind/terraen.json" ]; then
+  docker run --rm -v "$PWD:/repo" -v "$ind:/ind:ro" -w /repo levendekort-lokal \
+    python drift/terraen_web.py /ind "$by" 2>&1 | grep -v -i "cache\|it/s"
+else
+  echo "ADVARSEL: intet terrængitter i $ind; alt placeres, som om byen var flad (forkert på bakkerne)"
+fi
