@@ -5,19 +5,32 @@ Hver tegnet celle rettes først på plads efter sit rå foto (se ret.py), fordi 
 indholdet lidt. Derefter lægges cellerne på i rækkefølge. Hvor en ny celle overlapper det, der allerede ligger, findes det snit gennem
 overlapsstriben, hvor de to tegninger ligner hinanden mest. Detaljer klippes skarpt dér, mens farvetonen
 glider blødt over. Til sidst lægges den faste vandflade ind efter vandmasken.
-Resultat: out/<by>/kort.png og en lille kort.jpg til gennemsyn.
+
+Alt sker bånd for bånd, så kortet kan være meget større end hukommelsen (hele Aalborg: ca. 96.000 x 77.000 px):
+cellerne lægges række for række på et lærred, der er én celle højt; når en række celler er lagt, er dens øverste
+`skridt` rækker færdige og sendes videre til indlæg (samlede kort), vand og til sidst blokke.FliseSkriver.
+Resultat: out/<by>/kort-fliser/ (tabsfri PNG-fliser af det beskårne kort), som fliser.py laver zoomfliser af.
+Små kort kan også gemmes som ét billede med --kort-png (kort.png) og --uden-vand-png (kort-uden-vand.png, bruges,
+når kortet skal lægges ind i et samlet kort).
 """
 import numpy as np, cv2
 from faelles import By, argumenter, vand
+from blokke import FliseSkriver
 from ret import ret
 import ret as _ret
 from pathlib import Path
 RET_FIL = Path(_ret.__file__)
 
 ap = argumenter(__doc__); ap.add_argument('--kilde', default='tegnet')
+ap.add_argument('--kort-png', action='store_true', help='gem også hele kortet som out/<by>/kort.png (kun små kort)')
+ap.add_argument('--uden-vand-png', action='store_true', help='gem kortet uden vand som kort-uden-vand.png (kun små kort)')
 args = ap.parse_args(); by = By(args.by)
 C, O = by.celle, by.overlap
 KANT = O // 4
+MARGEN = 256     # vandet regnes i vinduer med så mange rækkers margen. Naboskabsoperationerne rækker under 30 px, men
+                 # om en vandkant hænger sammen med vandfladen, kan afgøres længere væk (64: 6.147 px afveg fra et
+                 # helt kort, 256: 286 px og højst 9 gråtoner)
+SMAA = 400e6     # kort op til så mange pixels må holdes helt i hukommelsen (vandmasken i fuld opløsning, kort.png)
 
 
 def snit(forskel, ny_ok, gl_ok):
@@ -86,34 +99,51 @@ def blaagroen(billede):
     return (d[..., 0] < 45) & (d[..., 1] < 14) & (d[..., 2] < 14)
 
 
-BAAND = 1024
+class Vand:
+    """Vandmasken og de udrettede kajkanter. Små kort bruger vand.png i fuld opløsning (præcis som før); store kort
+    bruger vand-kvart.png fra vand.py (kvart opløsning, som vand.py regner i), og kajkanterne findes af den."""
+
+    def __init__(self):
+        fuld, kvart = by.ud / 'vand.png', by.ud / 'vand-kvart.png'
+        self.fuld = self.kvart = self.poly = None
+        if fuld.exists() and (by.bredde * by.hoejde <= SMAA or not kvart.exists()):
+            self.fuld = cv2.imread(str(fuld), cv2.IMREAD_GRAYSCALE)
+            omrids = cv2.findContours(self.fuld, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]
+        elif kvart.exists():
+            self.kvart = cv2.imread(str(kvart), cv2.IMREAD_GRAYSCALE)
+            omrids = [np.round((o.astype(np.float32) + .5) * 4 - .5).astype(np.int32)
+                      for o in cv2.findContours(self.kvart, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]]
+        else:
+            return
+        # Kajkanter er lige. Fotoets vandkant rettes ud til rette linjer (én gang for hele kortet, så linjerne er de
+        # samme på tværs af vinduerne) og rykkes få pixels ind over kajen (vand_vindue), så de dækker den ujævne rand,
+        # modellen tegner langs vandet.
+        self.poly = [cv2.approxPolyDP(o, 7, True) for o in omrids]
+        self.ramme = [(int(p[:, 0, 1].min()), int(p[:, 0, 1].max())) for p in self.poly]
+
+    def andel(self, x, y):
+        """Andel vand i cellen med øverste venstre hjørne (x, y)."""
+        if self.fuld is not None: return (self.fuld[y:y + C, x:x + C] > 0).mean()
+        if self.kvart is not None: return (self.kvart[y // 4:(y + C) // 4, x // 4:(x + C) // 4] > 0).mean()
+        return 0.0
+
+    def lige(self, y0, y1):
+        """De udrettede vandflader i rækkerne [y0, y1), fuld bredde."""
+        ud = np.zeros((y1 - y0, by.bredde), np.uint8)
+        for p, (a, b) in zip(self.poly, self.ramme):
+            if b >= y0 and a < y1: cv2.fillPoly(ud, [p - np.array([0, y0], np.int32)], 255)
+        return ud
 
 
-def laeg_vand(kort, raa_maske):
-    """Læg den faste vandflade ind. Fotoets vandkant bestemmer, hvor der er vand - modellen kan finde på at
-    tegne huse ude i fjorden, og de skal dækkes. Lige ved kajen (få pixels) følger vandet dog modellens egen
-    tegnede kant, så kaj og vand mødes uden hak og lyse rande."""
-    h, w = kort.shape[:2]
-    # Kajkanter er lige. Fotoets vandkant rettes ud til rette linjer og rykkes få pixels ind over kajen, så den
-    # dækker den ujævne rand, modellen tegner langs vandet.
-    lige = np.zeros_like(raa_maske)
-    for omrids in cv2.findContours(raa_maske, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)[0]:
-        cv2.fillPoly(lige, [cv2.approxPolyDP(omrids, 7, True)], 255)
-    raa_maske = cv2.dilate(lige, np.ones((17, 17), np.uint8))
+def vand_vindue(kort_v, y0):
+    """Vandmasken for et vindue af kortet (rækkerne y0.., fuld bredde). Lige ved kajen (få pixels) følger vandet
+    modellens egen tegnede kant, så kaj og vand mødes uden hak og lyse rande."""
+    raa_maske = cv2.dilate(V.lige(y0, y0 + len(kort_v)), np.ones((17, 17), np.uint8))
     naer = cv2.dilate(raa_maske, np.ones((13, 13), np.uint8)) > 0
-    # I bånd på BAAND rækker: et samlet kort (16.256 x 18.048 px) har ikke plads i hukommelsen som hele float-billeder.
-    blaa = np.zeros((h, w), bool)
-    for y in range(0, h, BAAND): blaa[y:y + BAAND] = blaagroen(kort[y:y + BAAND])
-    m = ((raa_maske > 0) | (blaa & naer)).astype(np.uint8)
+    m = ((raa_maske > 0) | (blaagroen(kort_v) & naer)).astype(np.uint8)
     n, maerker = cv2.connectedComponents(m, connectivity=4)
     med = np.zeros(n, bool); med[np.unique(maerker[raa_maske > 0])] = True; med[0] = False
-    maske = cv2.morphologyEx(med[maerker].astype(np.uint8) * 255, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
-    cv2.imwrite(str(by.ud / 'vand-tegnet.png'), maske)
-    a8 = cv2.GaussianBlur(maske, (0, 0), 1.2)
-    for y in range(0, h, BAAND):      # vandfladen afhænger kun af de globale koordinater, så båndene mødes uden kant
-        a = (a8[y:y + BAAND].astype(np.float32) / 255)[..., None]; hb = a.shape[0]
-        kort[y:y + hb] = (kort[y:y + hb] * (1 - a) + vand(0, y, w, hb).astype(np.float32) * a).astype(np.uint8)
-    return kort
+    return cv2.morphologyEx(med[maerker].astype(np.uint8) * 255, cv2.MORPH_CLOSE, np.ones((7, 7), np.uint8))
 
 
 rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
@@ -125,23 +155,16 @@ def hent_celle(k, r):
     if args.kilde != 'tegnet': return cv2.imread(str(f)), np.ones((C, C), bool)
     if not (g.exists() and g.stat().st_mtime >= max(f.stat().st_mtime, RET_FIL.stat().st_mtime)):
         x, y = by.hjoerne(k, r)
-        er_vand = vandmaske is not None and (vandmaske[y:y + C, x:x + C] > 0).mean() > .5
+        er_vand = V.andel(x, y) > .5
         ud, ok = (cv2.imread(str(f)), np.ones((C, C), bool)) if er_vand else ret(cv2.imread(str(raa)), cv2.imread(str(f)))   # vand har intet at rette efter
         cv2.imwrite(str(g), np.dstack([ud, ok.astype(np.uint8) * 255]))    # gyldig-masken gemmes som gennemsigtighed
     bgra = cv2.imread(str(g), cv2.IMREAD_UNCHANGED)
     return bgra[..., :3], bgra[..., 3] > 0
 
 
-vandmaske = cv2.imread(str(by.ud / 'vand.png'), cv2.IMREAD_GRAYSCALE)
-kort = np.zeros((by.hoejde, by.bredde, 3), np.uint8)
-lagt = np.zeros((by.hoejde, by.bredde), bool)      # her ligger der noget
-godt = np.zeros((by.hoejde, by.bredde), bool)      # ... og det er rigtigt indhold, ikke udfyldning
-antal = 0
-for k, r in by.celler():
-    f = by.fil(by.ud / args.kilde, k, r)
-    if not f.exists(): continue
-    x, y = by.hjoerne(k, r)
-    gl = kort[y:y + C, x:x + C]; findes = lagt[y:y + C, x:x + C]; gl_ok = godt[y:y + C, x:x + C]
+def laeg_celle(lag, lagt, godt, x, k, r):
+    """Læg celle k, r på lærredet (lag, lagt og godt er lærredets C rækker; x er cellens venstre kant)."""
+    gl = lag[:, x:x + C]; findes = lagt[:, x:x + C]; gl_ok = godt[:, x:x + C]
     ny, ny_ok = hent_celle(k, r)
     ny = tilpas(ny, gl, ny_ok & gl_ok) if findes.any() else ny
     m = np.ones((C, C), np.float32)  # 1 = brug den nye celle
@@ -160,43 +183,137 @@ for k, r in by.celler():
     nyf = ny.astype(np.float32); glf = np.where(findes[..., None], gl, ny).astype(np.float32)
     ny_tone, gl_tone = cv2.GaussianBlur(nyf, (0, 0), 12), cv2.GaussianBlur(glf, (0, 0), 12)
     ud = (nyf - ny_tone) * skarp + (glf - gl_tone) * (1 - skarp) + ny_tone * bloed + gl_tone * (1 - bloed)
-    kort[y:y + C, x:x + C] = np.clip(ud, 0, 255).astype(np.uint8)
-    godt[y:y + C, x:x + C] = np.where(skarp[..., 0] > .5, ny_ok, gl_ok & findes)
-    lagt[y:y + C, x:x + C] = True; antal += 1
+    lag[:, x:x + C] = np.clip(ud, 0, 255).astype(np.uint8)
+    godt[:, x:x + C] = np.where(skarp[..., 0] > .5, ny_ok, gl_ok & findes)
+    lagt[:, x:x + C] = True
 
 
 # Samlet kort (fx Aalborg + Nørresundby): et andet, allerede samlet kort lægges ind på sin plads, oven på de lokale
-# celler. Dets egen mosaik uden vand bruges (out/<by>/kort-uden-vand.png, lavet af mosaik.py --by <by>), så vandet
-# bagefter lægges ud én gang over det hele i ét mønster. Langs kanten blødes det ud over UDBLOED px inde på det
-# indlagte korts område; i vandet ses skellet ikke, fordi vandfladen ligger over. skel.png viser skellene.
+# celler. Dets egen mosaik uden vand bruges (out/<by>/kort-uden-vand.png, lavet af mosaik.py --by <by> --uden-vand-png),
+# så vandet bagefter lægges ud én gang over det hele i ét mønster. Langs kanten blødes det ud over UDBLOED px inde på
+# det indlagte korts område; i vandet ses skellet ikke, fordi vandfladen ligger over. skel-kvart.png viser skellene.
 UDBLOED = 150
-skel = np.zeros((by.hoejde, by.bredde), np.uint8)
+indlaeg = []
 for navn, s in by.cfg.get('samlet', {}).items():
     if 'x' not in s or args.kilde != 'tegnet': continue
     andet = By(s['by']); ind = cv2.imread(str(andet.ud / 'kort-uden-vand.png'))
-    assert ind is not None, f'kør mosaik.py --by {s["by"]} først'
+    assert ind is not None, f'kør mosaik.py --by {s["by"]} --uden-vand-png først'
     bb = andet.beskaer; ind = ind[bb:ind.shape[0] - bb, bb:ind.shape[1] - bb]
-    x0, y0 = s['x'] + by.beskaer, s['y'] + by.beskaer          # i dette korts ubeskårne pixels
-    h, w = ind.shape[:2]
-    # kun den del, der ligger inden for kortet
-    a0, b0 = max(x0, 0), max(y0, 0); a1, b1 = min(x0 + w, by.bredde), min(y0 + h, by.hoejde)
-    ind = ind[b0 - y0:b1 - y0, a0 - x0:a1 - x0]
-    yy, xx = np.mgrid[b0:b1, a0:a1].astype(np.float32)
-    afstand = np.minimum.reduce([xx - x0, x0 + w - 1 - xx, yy - y0, y0 + h - 1 - yy])
-    t = np.clip(afstand / UDBLOED, 0, 1); alfa = (t * t * (3 - 2 * t))[..., None]      # blød S-kurve
-    under = kort[b0:b1, a0:a1].astype(np.float32)
-    # hvor der ikke ligger en lokal celle under, bruges det indlagte kort fuldt ud
-    alfa = np.where(lagt[b0:b1, a0:a1, None], alfa, 1.0)
-    kort[b0:b1, a0:a1] = np.clip(ind * alfa + under * (1 - alfa), 0, 255).astype(np.uint8)
-    lagt[b0:b1, a0:a1] = True
-    skel[b0:b1, a0:a1] = np.where((alfa[..., 0] > 0) & (alfa[..., 0] < 1), 255, 0).astype(np.uint8)
-    print(f'{navn}: lagt ind ved ({x0}, {y0}), {w} x {h} px, udblødt over {UDBLOED} px')
-if skel.any(): cv2.imwrite(str(by.ud / 'skel.png'), skel)
+    indlaeg.append((navn, ind, s['x'] + by.beskaer, s['y'] + by.beskaer))   # hjørne i dette korts ubeskårne pixels
+    print(f'{navn}: lægges ind ved ({s["x"] + by.beskaer}, {s["y"] + by.beskaer}), {ind.shape[1]} x {ind.shape[0]} px, '
+          f'udblødt over {UDBLOED} px')
+skel = np.zeros((by.hoejde // 4, by.bredde // 4), np.uint8) if indlaeg else None
 
-if vandmaske is not None and args.kilde == 'tegnet':
-    cv2.imwrite(str(by.ud / 'kort-uden-vand.png'), kort)
-    kort = laeg_vand(kort, vandmaske)
-navn = 'kort' if args.kilde == 'tegnet' else args.kilde
-cv2.imwrite(str(by.ud / f'{navn}.png'), kort)
-cv2.imwrite(str(by.ud / f'{navn}.jpg'), cv2.resize(kort, None, fx=.4, fy=.4, interpolation=cv2.INTER_AREA), [cv2.IMWRITE_JPEG_QUALITY, 88])
-print(f'{antal} celler -> {by.ud / (navn + ".png")} ({by.bredde}x{by.hoejde})')
+
+def laeg_ind(baand, lagt, y0):
+    """Læg de indlagte kort ind i båndet (rækkerne y0.., fuld bredde)."""
+    for navn, ind, x0, iy0 in indlaeg:
+        h, w = ind.shape[:2]
+        a0, a1 = max(x0, 0), min(x0 + w, by.bredde)
+        b0, b1 = max(iy0, y0), min(iy0 + h, y0 + len(baand))
+        if b1 <= b0 or a1 <= a0: continue
+        yy, xx = np.mgrid[b0:b1, a0:a1].astype(np.float32)
+        afstand = np.minimum.reduce([xx - x0, x0 + w - 1 - xx, yy - iy0, iy0 + h - 1 - yy])
+        t = np.clip(afstand / UDBLOED, 0, 1); alfa = (t * t * (3 - 2 * t))[..., None]      # blød S-kurve
+        under = baand[b0 - y0:b1 - y0, a0:a1].astype(np.float32)
+        # hvor der ikke ligger en lokal celle under, bruges det indlagte kort fuldt ud
+        alfa = np.where(lagt[b0 - y0:b1 - y0, a0:a1, None], alfa, 1.0)
+        stk = ind[b0 - iy0:b1 - iy0, a0 - x0:a1 - x0]
+        baand[b0 - y0:b1 - y0, a0:a1] = np.clip(stk * alfa + under * (1 - alfa), 0, 255).astype(np.uint8)
+        lagt[b0 - y0:b1 - y0, a0:a1] = True
+        s = np.where((alfa[..., 0] > 0) & (alfa[..., 0] < 1), 255, 0).astype(np.uint8)
+        q = skel[b0 // 4:b1 // 4, a0 // 4:a1 // 4]
+        q[:] = np.maximum(q, cv2.resize(s, (q.shape[1], q.shape[0]), interpolation=cv2.INTER_NEAREST))
+
+
+class Udgang:
+    """Modtager de færdige rækker (med vand): skriver fliserne og evt. kort.png."""
+
+    def __init__(self):
+        b = by.beskaer
+        self.skriver = FliseSkriver(by.ud / 'kort-fliser', by.bredde - 2 * b, by.hoejde - 2 * b)
+        self.hel = np.zeros((by.hoejde, by.bredde, 3), np.uint8) if args.kort_png else None
+
+    def baand(self, y0, rk):
+        b = by.beskaer
+        if self.hel is not None: self.hel[y0:y0 + len(rk)] = rk
+        a, z = max(y0, b), min(y0 + len(rk), by.hoejde - b)
+        if z > a: self.skriver.baand(a - b, rk[a - y0:z - y0, b:by.bredde - b])
+
+    def slut(self):
+        meta = self.skriver.slut()
+        if self.hel is not None:
+            cv2.imwrite(str(by.ud / ('kort.png' if args.kilde == 'tegnet' else f'{args.kilde}.png')), self.hel)
+        return meta
+
+
+class VandStroem:
+    """Lægger vandet på båndene. Vandmasken i en række afhænger af MARGEN rækker over og under, så rækkerne holdes
+    tilbage, til rækkerne nedenunder er kommet. Vandfladen afhænger kun af de globale koordinater, så båndene mødes
+    uden kant."""
+
+    def __init__(self, ud):
+        self.ud, self.buf, self.start, self.faerdig = ud, None, 0, 0
+        self.aktiv = V.poly is not None and args.kilde == 'tegnet'
+        self.maske = np.zeros((by.hoejde // 4, by.bredde // 4), np.uint8) if self.aktiv else None
+
+    def baand(self, y0, rk):
+        if not self.aktiv: self.ud.baand(y0, rk); return
+        self.buf = rk.copy() if self.buf is None else np.concatenate([self.buf, rk])
+        if y0 + len(rk) - MARGEN > self.faerdig: self._behandl(y0 + len(rk) - MARGEN)
+
+    def _behandl(self, til):
+        """Læg vand på rækkerne [faerdig, til) og send dem videre."""
+        v0 = max(self.faerdig - MARGEN, self.start)          # vinduets første række (med margen foroven)
+        vindue = self.buf[v0 - self.start:]
+        maske = vand_vindue(vindue, v0)
+        a, z = self.faerdig - v0, til - v0                    # de rækker i vinduet, der gøres færdige nu
+        a8 = cv2.GaussianBlur(maske, (0, 0), 1.2)[a:z]
+        rk = vindue[a:z].copy()
+        for x in range(0, by.bredde, 8192):
+            al = (a8[:, x:x + 8192].astype(np.float32) / 255)[..., None]
+            rk[:, x:x + 8192] = (rk[:, x:x + 8192] * (1 - al) + vand(x, self.faerdig, al.shape[1], len(rk)).astype(np.float32) * al).astype(np.uint8)
+        q = self.maske[self.faerdig // 4:til // 4]
+        if len(q): q[:] = cv2.resize(maske[a:z], (q.shape[1], q.shape[0]), interpolation=cv2.INTER_AREA)
+        self.ud.baand(self.faerdig, rk)
+        self.faerdig = til
+        behold = max(self.faerdig - MARGEN, self.start)       # rækker over margenen smides ud
+        self.buf = self.buf[behold - self.start:]; self.start = behold
+
+    def slut(self):
+        if self.aktiv and self.faerdig < by.hoejde: self._behandl(by.hoejde)
+        if self.maske is not None: cv2.imwrite(str(by.ud / 'vand-tegnet-kvart.png'), self.maske)
+        return self.ud.slut()
+
+
+if (args.kort_png or args.uden_vand_png) and by.bredde * by.hoejde > SMAA:
+    raise SystemExit('--kort-png og --uden-vand-png er kun til små kort; brug out/<by>/kort-fliser/')
+V = Vand()
+stroem = VandStroem(Udgang())
+uden_vand = np.zeros((by.hoejde, by.bredde, 3), np.uint8) if args.uden_vand_png else None
+
+lag = np.zeros((C, by.bredde, 3), np.uint8)         # lærredet: én celle højt, fuld bredde
+lagt = np.zeros((C, by.bredde), bool)               # her ligger der noget
+godt = np.zeros((C, by.bredde), bool)               # ... og det er rigtigt indhold, ikke udfyldning
+S = by.skridt
+antal = 0
+for r in range(by.raek):
+    for k in range(by.kol):
+        if not by.fil(by.ud / args.kilde, k, r).exists(): continue
+        laeg_celle(lag, lagt, godt, k * S, k, r); antal += 1
+    y0 = r * S
+    n = C if r == by.raek - 1 else S                  # de rækker, der nu er færdige (ved den sidste række: det hele)
+    baand, baand_lagt = lag[:n].copy(), lagt[:n].copy()
+    laeg_ind(baand, baand_lagt, y0)
+    if uden_vand is not None: uden_vand[y0:y0 + n] = baand
+    stroem.baand(y0, baand)
+    # rul lærredet: de nederste O rækker overlapper den næste række celler
+    lag[:O] = lag[S:S + O]; lag[O:] = 0
+    lagt[:O] = lagt[S:S + O]; lagt[O:] = False
+    godt[:O] = godt[S:S + O]; godt[O:] = False
+    if (r + 1) % 10 == 0: print(f'  række {r + 1}/{by.raek}', flush=True)
+
+meta = stroem.slut()
+if skel is not None and skel.any(): cv2.imwrite(str(by.ud / 'skel-kvart.png'), skel)
+if uden_vand is not None: cv2.imwrite(str(by.ud / 'kort-uden-vand.png'), uden_vand)
+print(f'{antal} celler -> {by.ud / "kort-fliser"} ({meta["bredde"]} x {meta["hoejde"]} beskåret, udgave {meta["udgave"]})')

@@ -118,8 +118,11 @@ def _mappe(E, N, mappe):
     rod = Path(mappe) if Path(mappe).is_absolute() else Path(__file__).resolve().parent.parent / mappe
     filer = sorted(rod.rglob('*.tif')) + sorted(rod.rglob('*.tiff'))
     assert filer, f'ingen GeoTIFF-filer i {rod}'
+    from rasterio.enums import Resampling
+    from rasterio.windows import from_bounds
     z = np.full(E.shape, np.nan, np.float32)
     e, n = E[0, :], N[:, 0]                        # e stiger med kolonnen, n falder med rækken
+    afstand = min(abs(e[1] - e[0]), abs(n[1] - n[0]))      # gitterets afstand i meter
     brugt = 0
     for f in filer:
         with rasterio.open(f) as ds:
@@ -127,9 +130,16 @@ def _mappe(E, N, mappe):
             v, s, h, o = ds.bounds.left, ds.bounds.bottom, ds.bounds.right, ds.bounds.top
             k = np.nonzero((e >= v) & (e < h))[0]; r = np.nonzero((n >= s) & (n < o))[0]
             if not len(k) or not len(r): continue
-            a = ds.read(1).astype(np.float32)
-            if ds.nodata is not None: a[a == ds.nodata] = np.nan
-            inv = ~ds.transform
+            # Kun den del af filen, gitteret rammer, og kun i den opløsning, gitteret skal bruge (gennemsnit af
+            # 0,4 m-pixels): en 10 x 10 km-blok er 25.000 x 25.000 px (2,5 GB) i fuld opløsning.
+            vin = from_bounds(max(v, e[k].min() - 10), max(s, n[r].min() - 10), min(h, e[k].max() + 10),
+                              min(o, n[r].max() + 10), ds.transform).round_offsets().round_lengths()
+            faktor = max(1, int(afstand / 2 / abs(ds.transform.a)))
+            form = (max(1, int(vin.height // faktor)), max(1, int(vin.width // faktor)))
+            a = ds.read(1, window=vin, out_shape=form, resampling=Resampling.average, masked=True)
+            a = a.filled(np.nan).astype(np.float32)
+            tf = ds.window_transform(vin) * ds.window_transform(vin).scale(vin.width / form[1], vin.height / form[0])
+            inv = ~tf
             col, row = inv * np.meshgrid(e[k], n[r])
             ny = _proev(a, col, row).reshape(len(r), len(k))
             blok = z[r[0]:r[-1] + 1, k[0]:k[-1] + 1]
