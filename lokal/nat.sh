@@ -9,6 +9,8 @@
 #   docker stop tegn-stor. Alt kan genoptages: færdige rå og tegnede celler springes over.
 # - Windows holdes vågen, så længe skriptet kører (lokal/vaagen.ps1). Log: out/<by>/nat.log.
 set -uo pipefail
+# Startet skjult fra Windows (Start-Process bash.exe) mangler Git-værktøjernes sti
+export PATH="/usr/bin:/bin:/mingw64/bin:$PATH"
 BY=${1:?by, fx aalborg-stor}
 SLUT=${2:-06:45}
 BID=${BID:-300}
