@@ -82,6 +82,11 @@ else: pipe.to('cuda')
 print('cpu-offload:', 'til' if offload else 'fra', flush=True)
 pipe.enable_vae_tiling()
 pipe.set_progress_bar_config(disable=True)
+# TRIN: antal skridt (standard 30). SAMPLER=dpmpp: DPM++ 2M Karras i stedet for standard (Euler), ofte skarpere.
+TRIN = int(os.environ.get("TRIN", 30))
+if os.environ.get("SAMPLER") == "dpmpp":
+    from diffusers import DPMSolverMultistepScheduler
+    pipe.scheduler = DPMSolverMultistepScheduler.from_config(pipe.scheduler.config, use_karras_sigmas=True)
 
 UD.mkdir(parents=True, exist_ok=True)
 filer = sorted(IND.glob('*.jpg')) + sorted(IND.glob('*.png'))
@@ -142,7 +147,7 @@ for nr, fil in enumerate(filer, 1):
             styring = [kantbillede, Image.fromarray(cv2.cvtColor(sloeret, cv2.COLOR_BGR2RGB))]
             laase = [laas, FARVE_VAEGT]
         ud = pipe(prompt=tekst,negative_prompt=NEGATIV, image=foto, control_image=styring, strength=styrke,
-                  controlnet_conditioning_scale=laase, num_inference_steps=30, guidance_scale=vejledning,
+                  controlnet_conditioning_scale=laase, num_inference_steps=TRIN, guidance_scale=vejledning,
                   generator=torch.Generator('cpu').manual_seed(7), **ekstra).images[0]
         ud_bgr = cv2.cvtColor(np.array(ud), cv2.COLOR_RGB2BGR)
         if TEGN_TIL:

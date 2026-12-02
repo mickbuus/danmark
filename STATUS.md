@@ -131,6 +131,29 @@ Strøm: ca. 300 W under last; kortet kan sættes til ca. 75 % effekt for mindre 
 - **Nørresundby tegnes** med den opsætning: `lokal/tegn_by.sh noerresundby` (tegner `out/<by>/raa` til
   `out/<by>/tegnet`, kan genoptages). Rå celler hentet (252, 47 skråfotos); vandmasken fanger fjorden og begge broer.
 
+**Nørresundby version 1 (2/12): færdig som prøvekort i `out/noerresundby/v1/`** (ikke på siden, intet i `web/`).
+- 252 celler tegnet lokalt (1/12 23.23 - 2/12 07.22), `vand.py`, `mosaik.py` og `fliser.py --maal out/noerresundby/v1`
+  kørt (07.33-07.35, før Windows Update genstartede pc'en 07.37). 16.000 x 12.416 px, 1.094 fliser.
+- Se kortet: `out/noerresundby/v1/oversigt_kort.jpg` (hele kortet, 4.000 px), `oversigt_foto_og_kort.jpg` (fotos ved
+  siden af), og i en browser via en lokal webserver i `out/noerresundby/v1` (`index.html`, OpenSeadragon), fx
+  i PowerShell fra repoets rod `docker run --rm -p 8080:80 -v "${PWD}\out\noerresundby\v1:/usr/share/nginx/html:ro"
+  nginx:1.27-alpine` og så http://localhost:8080 (afprøvet: side, kort.json, .dzi og fliser svarer).
+- Fejl i kortet: søen længst mod vest er ikke fundet som vand (grå); husenes skygger på vandet ved Aalborg-kajen mod
+  vest står som mørke trapper; grønne tage bliver sandfarvede; detaljer og skarphed under OpenAI-niveau.
+- **Hastighed: tegningen tog 8 timer, men kun ca. 53 min. var arbejde.** Mellem celle 8_12 (00.10.51) og 8_13
+  (07.17.41) stod alt stille i 7 t 6 min. Windows' hændelseslog: "Systemet går i slumretilstand. Slumreårsag: System
+  Idle" kl. 00.10.58, vågnet 07.17.31. Windows regner ikke arbejde på grafikkortet som aktivitet. Alle andre celler
+  tog 11-25 s (median 13 s mellem to færdige celler). Grafikkortet er ikke flaskehalsen: `nvidia-smi` under en
+  kørsel viser højst 14,3 GB af 16 GB (ca. 13,6 GB under last, 234 W), så intet spilder over i almindelig RAM.
+  Rettet: `lokal/tegn_by.sh` starter `lokal/vaagen.ps1`, som beder Windows holde sig vågen (SetThreadExecutionState),
+  så længe tegningen kører (afprøvet: Windows accepterer det, og vagten stopper selv bagefter; ikke afprøvet en hel nat).
+  Windows Update kan stadig genstarte pc'en; sæt evt. aktive timer i Windows Update, før en lang kørsel.
+- Forbedringsforsøg på 8 faste celler (`lokal/sammenlign_saet.sh <navn>`, celler i `out/lokal/saet/ind`, version 1
+  som grundlinje): forsøg A (DPM++ 2M Karras, 40 skridt, kantlås 1,0, farvelås 0,4, guidance 7, prompt med
+  tagdetaljer og p-pladsstriber) gav næsten ingen forskel og fik modellen til at digte solceller: ikke bedre.
+  Forsøg B (LoRA 1,6, farvelås 0,6) nåede ikke at køre (docker-kaldet fejlede før genstarten, årsag ikke fundet).
+  Ikke prøvet endnu: LoRA rang 64 med flere skridt, andre vægte for de to ControlNet, Aalborg midtby lokalt.
+
 
 ## Kendte fejl i kortet
 
