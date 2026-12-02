@@ -73,10 +73,10 @@ def kortdata(by):
     A = np.c_[lon.ravel() - lon0, lat.ravel() - lat0, np.ones(lon.size)]
     ax = np.linalg.lstsq(A, xs.ravel() - b, rcond=None)[0]; ay = np.linalg.lstsq(A, ys.ravel() - b, rcond=None)[0]   # i det beskårne korts pixels
     fejl = max(np.abs(A @ ax - (xs.ravel() - b)).max(), np.abs(A @ ay - (ys.ravel() - b)).max())
-    # Under 1 px for Aalborg midtby. Større kort (Nørresundby, 1,7 x 1,9 km) rammer op til ca. 2 px (20 cm) skævt.
-    # Det ses ikke, men skal kortene meget større, bør omregningen på siden og i live/ have et andengradsled.
-    if fejl >= 1: print(f'advarsel: lineær omregning afviger {fejl:.1f} px')
-    assert fejl < 3, f'lineær omregning afviger {fejl:.1f} px'
+    # Den lineære tilnærmelse er kun reserve til ældre kode; siden, live-tjenesten, veje.py, skjul.py og steder.py
+    # bruger utm-feltet nedenfor. Den rammer skævere, jo større kortet er (Aalborg midtby under 1 px, det samlede kort
+    # 2,7 px, hele Aalborg ca. 64 px).
+    if fejl >= 1: print(f'bemærk: den lineære reserveomregning (px) afviger {fejl:.1f} px; utm er præcis')
     return {'by': c.get('web', by.slug), 'navn': c['navn'], 'bredde': by.bredde - 2 * b, 'hoejde': by.hoejde - 2 * b, 'meterPrPixel': by.m,
             'elevationDeg': c['elevationDeg'], 'center': [c['center']['lon'], c['center']['lat']],
             'bbox': [float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())],

@@ -1,0 +1,40 @@
+{
+  "navn": "Aalborg",
+  "center": {
+    "lat": 57.0484295932,
+    "lon": 9.9324725213,
+    "terraenDvr90": 3
+  },
+  "meterPrPixel": 0.1075,
+  "elevationDeg": 45,
+  "celle": 1024,
+  "overlap": 128,
+  "kolonner": 106,
+  "raekker": 81,
+  "skraafoto": {
+    "collection": "skraafotos2025",
+    "direction": "north"
+  },
+  "beskaer": 128,
+  "web": "aalborg",
+  "terraen": {
+    "kilde": "dhm-mappe",
+    "mappe": "out/dhm",
+    "skridt": 16
+  },
+  "samlet": {
+    "aalborg": {
+      "by": "aalborg",
+      "x": 38529,
+      "y": 33794,
+      "note": "Aalborg-kortets beskårne hjørne i dette korts beskårne pixels; dets tegnede celler (OpenAI) bruges, hvor de findes"
+    }
+  },
+  "genbrug": {
+    "aalborg-samlet": {
+      "dk": 36,
+      "dr": 26,
+      "note": "celle k_r i aalborg-samlet er celle (k+dk)_(r+dr) her; se genbrug.py"
+    }
+  }
+}
