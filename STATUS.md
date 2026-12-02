@@ -226,6 +226,64 @@ som ét kort under navnet `aalborg`. Ikke i drift.**
   overflødig; forsidens Danmarkskort skal laves om.
 - Overpass var igen overbelastet (502/504); OSM-data blev hentet med curl og gemt i `out/aalborg-samlet/osm-vand.json`.
 
+## Hele Aalborg: pipelinen gjort klar (2/12 nat, gren `aalborg-stor`). Tegningen er IKKE startet.
+
+**Trin 1, terrænhøjder** (`pipeline/terraen.py`, `raa.py`):
+- `terraen.py` laver et gitter med terrænets højde (DVR90) for hvert (E, N) i kortets flade pixels, hvert 16. px,
+  med 640 px margen: `out/<by>/terraen.png` (uint16, z = værdi * 0,01 - 10 m) og `terraen.json`. `raa.py` finder for
+  hver kortpixel det terrænpunkt, den viser (y = y_flad - (z - z0) * cos(45°) / 0,1075; løses ved iteration, 0,002 px
+  præcist), og projicerer det ind i fotoet. Uden `"terraen"` i config.json er alt som før (afprøvet: bit for bit som
+  `raa.py` fra `main`). `fliser.py` kopierer `terraen.png` med og beskriver gitteret i `kort.json` under `terraen`,
+  så siden og live-tjenesten kan flytte køretøjer op (ikke gjort endnu: `web/` og `live/` er ikke rørt).
+- Kilder (`"terraen": {"kilde": ...}`): `dhm-mappe` (DHM/Terræn som GeoTIFF i en mappe, den rigtige),
+  `dhm` (Dataforsyningens WCS, ikke afprøvet), `copernicus` (30 m overflademodel, KUN til at afprøve koden).
+- Dataforsyningens nøgle giver 403 fra alle WMS/WCS-tjenester (også skærmkort og `dhm_temp` = Quick DHM, som kun er
+  et billede); den virker kun til skråfoto-REST. DHM hentes i stedet fra **Datafordeleren** (`pipeline/dhm_hent.py`,
+  nøgle i `out/noegler/datafordeler.txt`, læses ved hver kørsel): rasterfildownload, datasæt `Terraen_10x10`, nyeste
+  levering (3, juni 2026), filer `DTM_10km_<N>_<E>.tif` (0,4 m, 25.000 x 25.000 px, 2,5 GB). Datafordeleren sender
+  TIFF'en direkte (ikke zip, som dokumentationen siger), uden længde og uden mulighed for at genoptage, og
+  hentningen kan blive afbrudt; `dhm_hent.py` tjekker størrelsen og henter forfra. En ny nøgle virkede først efter
+  ca. 15 min. Aalborg-området: `DTM_10km_631_55`, `631_56`, `632_55`, `632_56`; det samlede kort bruger kun `632_55`.
+- Afprøvet med DHM/Terræn (`DTM_10km_632_55`) på det samlede korts område: gitteret på 3 s og 380 MB; midtbyen og
+  syd for den ligger 2-5 m over havet (Copernicus' overflademodel sagde 5-20 m: huse og træer), Nørresundbys
+  nordøstlige del 40-46 m. Hvor nabocellerne kommer fra forskellige skråfotos, faldt uenigheden i overlappet fra
+  12-16 px (fladt) til 2,7-2,8 px; inden for samme foto er der ingen forskel. Indholdet flytter
+  0-19 px, ikke 260: den flade antagelse placerer et højt punkt rigtigt, når fotoet ser det fra præcis 45°; fejlen er
+  forskellen mellem fotoets vinkel og 45°. De ca. 260 px ved 40 m er dér, hvor kortet viser Hasseris i forhold til den
+  flade (E, N), og det er det, siden og live-tjenesten skal bruge terrængitteret til.
+
+**Trin 2, mosaik og fliser i blokke** (`mosaik.py`, `fliser.py`, `vand.py`, `blokke.py`):
+- Intet holder længere hele kortet i hukommelsen. `mosaik.py` lægger cellerne række for række på et lærred én celle
+  højt; indlæg, vand og udskrift følger bånd for bånd. Resultatet er `out/<by>/kort-fliser/` (tabsfri PNG-fliser på
+  512 px af det beskårne kort) i stedet for `kort.png` (`--kort-png`/`--uden-vand-png` findes stadig til små kort).
+  Vandet regnes i vinduer med 256 rækkers margen; kajkanterne rettes ud én gang for hele kortet.
+- `vand.py` bygger den rå mosaik direkte i kvart opløsning og gemmer `vand-kvart.png`; `vand.png` i fuld opløsning kun
+  for små kort (bit for bit som før). Store kort bruger `vand-kvart.png` i `mosaik.py` (vandkanten flytter 1-2 px).
+- `fliser.py` læser `kort-fliser/`, skriver det øverste niveau flise for flise og laver hvert niveau under af 2 x 2
+  fliser fra niveauet over (tabsfrit imellem). Gamle kort med kun `kort.png` deles først op.
+- Afprøvet på det samlede kort: 286 af 293 mio. pixels afviger fra det gamle `kort.png`, højst 9 gråtoner (vandkanter);
+  øverste to zoomniveauer byte for byte ens, de lavere tabsfrit højst 1 gråtone forskellige. `mosaik.py` 1,4 GB og
+  4,5 min. (før: død af hukommelsesmangel ved 15,5 GB), `vand.py` 2 GB, `fliser.py` 0,3 GB og 30 s.
+- `faelles.kortdata`: den lineære reserveomregning `px` stopper ikke længere kortet; den rammer 64 px skævt på hele
+  Aalborg, men alt bruger `utm` (kun `danmark.py`'s omrids på forsiden bruger `px`, ca. 7 m skævt).
+
+**Trin 3, opsætning** (`byer/aalborg-stor/config.json`, `pipeline/genbrug.py`):
+- Længde 9,850-10,015, bredde 57,000-57,097 (lufthavnen og Kvickly ved Nørre Uttrup mod nord, Sofiendal og Skalborg
+  mod vest og syd, universitetshospitalet og Sønder Tranders mod sydøst). 106 x 81 = 8.586 celler, 94.848 x 72.448 px
+  efter beskæring, 10,2 x 11,1 km. Gitteret flugter med det samlede korts: celle k_r der er (k+36)_(r+26) her
+  (kontrolleret: 0,0000 px). OpenAI-midtbyen lægges ind ved (38529, 33794). Terræn: `dhm-mappe` fra `out/dhm`.
+- `genbrug.py --by aalborg-stor` har kopieret de 320 tegnede celler fra det samlede kort. De rå celler laves igen med
+  terræn af `raa.py` (8.586 celler, ca. 13 GB plus skråfotos), og `mosaik.py` retter de gamle tegninger ind efter dem.
+  OpenAI-midtbyen er lavet ud fra flade rå celler og bruges som den er (lavtliggende, få pixels forskel).
+
+**Trin 4, fliser til serveren med rsync** (`lokal/send_fliser.sh`, `lokal/send/Dockerfile`):
+- `bash lokal/send_fliser.sh out/<by>/web <mappe i indbakken>` sender med rsync over SSH fra en lille
+  Alpine-container. Nøglen `%USERPROFILE%\.ssh\levendekort_fliser` monteres skrivebeskyttet; serverens værtsnøgle
+  gemmes i Docker-volumenet `levendekort-ssh` (ED25519, gemt ved første forbindelse).
+- Afprøvet 2/12 med det samlede kort (efter at brugeren fjernede nøglens adgangskode): `bash lokal/send_fliser.sh
+  out/aalborg-samlet/web-ny aalborg-samlet` sendte 1.521 filer (51 MB) til `indbakke/aalborg-samlet/` på 8 s; en ny
+  tør kørsel med `--checksum` fandt intet at sende, så serverens kopi er identisk. Fliserne er ikke lagt i drift.
+
 
 ## Kendte fejl i kortet
 

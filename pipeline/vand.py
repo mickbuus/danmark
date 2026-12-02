@@ -27,14 +27,22 @@ args = ap.parse_args(); by = By(args.by)
 OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
             'https://overpass.kumi.systems/api/interpreter']
 
-mos = np.zeros((by.hoejde, by.bredde, 3), np.uint8)
+# Den rå mosaik bygges direkte i kvart opløsning (hele Aalborg ville fylde 22 GB i fuld opløsning). Cellernes
+# placering og størrelse går op i 4, så det giver præcis det samme som at nedskalere den fulde mosaik.
+SMAA = 400e6                      # kort op til så mange pixels får også raa.jpg og vand.png i fuld opløsning
+S = .25
+lille = np.zeros((by.hoejde // 4, by.bredde // 4, 3), np.uint8)
+mos = np.zeros((by.hoejde, by.bredde, 3), np.uint8) if by.bredde * by.hoejde <= SMAA else None
 for k, r in by.celler():
-    x, y = by.hjoerne(k, r); mos[y:y + by.celle, x:x + by.celle] = cv2.imread(str(by.fil(by.raa, k, r)))
-cv2.imwrite(str(by.ud / 'raa.jpg'), mos, [cv2.IMWRITE_JPEG_QUALITY, 88])
+    x, y = by.hjoerne(k, r); celle = cv2.imread(str(by.fil(by.raa, k, r)))
+    if celle is None: continue
+    lille[y // 4:(y + by.celle) // 4, x // 4:(x + by.celle) // 4] = cv2.resize(celle, (by.celle // 4, by.celle // 4), interpolation=cv2.INTER_AREA)
+    if mos is not None: mos[y:y + by.celle, x:x + by.celle] = celle
+if mos is not None: cv2.imwrite(str(by.ud / 'raa.jpg'), mos, [cv2.IMWRITE_JPEG_QUALITY, 88])
+else: cv2.imwrite(str(by.ud / 'raa-kvart.jpg'), lille, [cv2.IMWRITE_JPEG_QUALITY, 88])
+del mos
 
 # --- 1. Fotoet (i kvart opløsning) ---
-S = .25
-lille = cv2.resize(mos, None, fx=S, fy=S, interpolation=cv2.INTER_AREA)
 graa = cv2.cvtColor(lille, cv2.COLOR_BGR2GRAY).astype(np.float32)
 b, g, rr = [lille[..., i].astype(np.float32) for i in range(3)]
 middel = cv2.blur(graa, (9, 9)); spredning = np.sqrt(np.maximum(cv2.blur(graa * graa, (9, 9)) - middel ** 2, 0))
@@ -130,9 +138,14 @@ if not args.uden_osm:
     print(f'OSM: {sum(1 for e in data["elements"] if e.get("tags", {}).get("natural") == "coastline")} kystlinjestykker, '
           f'foto alene {foto_vand.mean() / 255:.1%}, med OSM {maske_foto.mean() / 255:.1%}')
 
-maske = cv2.resize(maske_foto, (by.bredde, by.hoejde), interpolation=cv2.INTER_LINEAR)
-maske = (cv2.GaussianBlur(maske, (0, 0), 2) > 127).astype(np.uint8) * 255
-cv2.imwrite(str(by.ud / 'vand.png'), maske)
-kontrol = mos.copy(); kontrol[maske > 0] = (kontrol[maske > 0] * .4 + np.array([255, 0, 255]) * .6).astype(np.uint8)
-cv2.imwrite(str(by.ud / 'vand-kontrol.jpg'), cv2.resize(kontrol, None, fx=.4, fy=.4, interpolation=cv2.INTER_AREA))
-print(f'vand: {maske.mean() / 255:.1%} af mosaikken -> {by.ud / "vand.png"}')
+# Masken gemmes i kvart opløsning (vand-kvart.png; mosaik.py bruger den til store kort) og for små kort også i fuld
+# opløsning (vand.png, som tegn.py, kontrol.py og mosaik.py bruger).
+cv2.imwrite(str(by.ud / 'vand-kvart.png'), maske_foto)
+if by.bredde * by.hoejde <= SMAA:
+    maske = cv2.resize(maske_foto, (by.bredde, by.hoejde), interpolation=cv2.INTER_LINEAR)
+    maske = (cv2.GaussianBlur(maske, (0, 0), 2) > 127).astype(np.uint8) * 255
+    cv2.imwrite(str(by.ud / 'vand.png'), maske); del maske
+kontrol = lille.copy(); m = maske_foto > 127
+kontrol[m] = (kontrol[m] * .4 + np.array([255, 0, 255]) * .6).astype(np.uint8)
+cv2.imwrite(str(by.ud / 'vand-kontrol.jpg'), cv2.resize(kontrol, None, fx=min(1, 8000 / kontrol.shape[1]), fy=min(1, 8000 / kontrol.shape[1]), interpolation=cv2.INTER_AREA))
+print(f'vand: {m.mean():.1%} af mosaikken -> {by.ud / "vand-kvart.png"}' + (' og vand.png' if by.bredde * by.hoejde <= SMAA else ''))
