@@ -43,6 +43,12 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 
 ## Ikke afprøvet
 
+- **Præcis omregning via UTM** (2/12): `kort.json` har nu feltet `utm` (E0, N0, x0, y0, z0), som er den præcise
+  sammenhæng mellem UTM32 og kortpixels. Live-tjenesten (`live/kort.py`, `live/utm.py`), stempelkortet
+  (`web/udforsk.js`) og `veje.py`, `skjul.py` og `steder.py` bruger den; den lineære `px` er kun reserve.
+  Nødvendig for det store Aalborg-kort (ca. 10 x 11 km). Mangler: terrænhøjder (Aalborg SV og Hasseris ligger
+  30-50 m højere end z0) og blokvis `mosaik.py`/`fliser.py`.
+
 - Den simulerede trafik er kun afprøvet i Chromium på en pc. Ydelsen på ældre telefoner er ikke målt (500 biler
   i myldretiden). Vejnettet passer med gaderne, men ligger enkelte steder et par meter ved siden af (fx
   Boulevarden). Husenes højde er gættet ud fra bygningstypen for ca. 60 % af husene.

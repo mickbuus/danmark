@@ -15,18 +15,33 @@
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const normal = s => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
-  // Kortets omregning, også baglæns (kortpixel -> længde/bredde), til afstanden mellem telefonen og et sted.
+  // Telefonens position (længde/bredde) -> kortpixels, præcist via UTM (kort.json 'utm'; samme formler som
+  // live/utm.py). Afstanden til et sted måles så direkte på kortet i meter.
   let kort = null, gader = [];
   const kortKlar = fetch('kort.json', { cache: 'no-cache' }).then(r => r.json()).then(k => { kort = k; }).catch(() => {});
-  function lonlat(x, y) {
-    const [a, b, c] = kort.px.x, [d, e, f] = kort.px.y, o = kort.px.origo, det = a * e - b * d;
-    x -= c; y -= f; return [o[0] + (e * x - b * y) / det, o[1] + (-d * x + a * y) / det];
+  function tilUtm(lon, lat, zone) {
+    const F = 1 / 298.257222101, n = F / (2 - F), A = 6378137 / (1 + n) * (1 + n * n / 4 + n ** 4 / 64 + n ** 6 / 256), e = Math.sqrt(F * (2 - F));
+    const alfa = [n / 2 - 2 * n * n / 3 + 5 * n ** 3 / 16 + 41 * n ** 4 / 180 - 127 * n ** 5 / 288 + 7891 * n ** 6 / 37800,
+      13 * n * n / 48 - 3 * n ** 3 / 5 + 557 * n ** 4 / 1440 + 281 * n ** 5 / 630 - 1983433 * n ** 6 / 1935360,
+      61 * n ** 3 / 240 - 103 * n ** 4 / 140 + 15061 * n ** 5 / 26880 + 167603 * n ** 6 / 181440,
+      49561 * n ** 4 / 161280 - 179 * n ** 5 / 168 + 6601661 * n ** 6 / 7257600, 34729 * n ** 5 / 80640 - 3418889 * n ** 6 / 1995840,
+      212378941 * n ** 6 / 319334400];
+    const phi = lat * Math.PI / 180, lam = lon * Math.PI / 180 - (zone * 6 - 183) * Math.PI / 180;
+    const t = Math.sinh(Math.atanh(Math.sin(phi)) - e * Math.atanh(e * Math.sin(phi)));
+    const xi0 = Math.atan2(t, Math.cos(lam)), eta0 = Math.atanh(Math.sin(lam) / Math.sqrt(1 + t * t));
+    let xi = xi0, eta = eta0;
+    alfa.forEach((a, i) => { const j = 2 * (i + 1); xi += a * Math.sin(j * xi0) * Math.cosh(j * eta0); eta += a * Math.cos(j * xi0) * Math.sinh(j * eta0); });
+    return [500000 + .9996 * A * eta, .9996 * A * xi];
   }
-  function afstand([lon1, lat1], [lon2, lat2]) {
-    const r = Math.PI / 180, dlat = (lat2 - lat1) * r, dlon = (lon2 - lon1) * r;
-    const h = Math.sin(dlat / 2) ** 2 + Math.cos(lat1 * r) * Math.cos(lat2 * r) * Math.sin(dlon / 2) ** 2;
-    return 2 * 6371000 * Math.asin(Math.sqrt(h));
+  const sinE = () => Math.sin(kort.elevationDeg * Math.PI / 180);
+  function kortpixel(lon, lat) {
+    const u = kort.utm;
+    if (u) { const [E, N] = tilUtm(lon, lat, u.zone); return [(E - u.E0) / kort.meterPrPixel + u.x0, u.y0 - (N - u.N0) * sinE() / kort.meterPrPixel]; }
+    const o = kort.px.origo, a = lon - o[0], b = lat - o[1];   // ældre kort uden UTM: den lineære tilnærmelse
+    return [kort.px.x[0] * a + kort.px.x[1] * b + kort.px.x[2], kort.px.y[0] * a + kort.px.y[1] * b + kort.px.y[2]];
   }
+  // Meter mellem to punkter på jorden, målt i kortpixels (kortet er forkortet mod nord med sin(elevation)).
+  const afstand = ([x1, y1], [x2, y2]) => Math.hypot((x2 - x1) * kort.meterPrPixel, (y2 - y1) * kort.meterPrPixel / sinE());
   // Gader fra vejnettet: hver gade placeres midt på sit længste stykke.
   Promise.all([fetch('veje.json').then(r => r.ok ? r.json() : null), kortKlar]).then(([v]) => {
     if (!v || !kort) return;
@@ -142,8 +157,8 @@
     if (!navigator.geolocation || !kort) { besked('Telefonen kan ikke give en position her.'); return; }
     besked('Finder din position …', 15000);
     navigator.geolocation.getCurrentPosition(pos => {
-      const her = [pos.coords.longitude, pos.coords.latitude], tolerance = Math.min(pos.coords.accuracy || 0, 40);
-      const steder = (kun ? [kun] : L.steder()).map(s => ({ s, m: afstand(her, lonlat(s.x, s.y)) })).sort((a, b) => a.m - b.m);
+      const her = kortpixel(pos.coords.longitude, pos.coords.latitude), tolerance = Math.min(pos.coords.accuracy || 0, 40);
+      const steder = (kun ? [kun] : L.steder()).map(s => ({ s, m: afstand(her, [s.x, s.y]) })).sort((a, b) => a.m - b.m);
       const naermest = steder[0];
       if (!naermest) { besked('Der er ingen seværdigheder på kortet.'); return; }
       if (naermest.m <= NAER + tolerance) {
