@@ -30,29 +30,41 @@ OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private
 # Den rå mosaik bygges direkte i kvart opløsning (hele Aalborg ville fylde 22 GB i fuld opløsning). Cellernes
 # placering og størrelse går op i 4, så det giver præcis det samme som at nedskalere den fulde mosaik.
 SMAA = 400e6                      # kort op til så mange pixels får også raa.jpg og vand.png i fuld opløsning
-S = .25
-lille = np.zeros((by.hoejde // 4, by.bredde // 4, 3), np.uint8)
+# Små kort regnes i kvart opløsning (D = 4), store i ottendedels (D = 8): hele Aalborg i kvart opløsning er 23.776 x
+# 18.176 px, og mellemresultaterne løb tør for hukommelse. Filtrenes størrelser følger med (K), masken gemmes altid i
+# kvart opløsning. For små kort er alt som før.
+D = 4 if by.bredde * by.hoejde <= SMAA else 8
+S = 1 / D
+K = lambda n: max(1, int(round(n * 4 / D)) | 1) if n % 2 else max(1, int(round(n * 4 / D)))   # filterstørrelse i kvart opløsning -> D
+lille = np.zeros((by.hoejde // D, by.bredde // D, 3), np.uint8)
 mos = np.zeros((by.hoejde, by.bredde, 3), np.uint8) if by.bredde * by.hoejde <= SMAA else None
 for k, r in by.celler():
     x, y = by.hjoerne(k, r); celle = cv2.imread(str(by.fil(by.raa, k, r)))
     if celle is None: continue
-    lille[y // 4:(y + by.celle) // 4, x // 4:(x + by.celle) // 4] = cv2.resize(celle, (by.celle // 4, by.celle // 4), interpolation=cv2.INTER_AREA)
+    lille[y // D:(y + by.celle) // D, x // D:(x + by.celle) // D] = cv2.resize(celle, (by.celle // D, by.celle // D), interpolation=cv2.INTER_AREA)
     if mos is not None: mos[y:y + by.celle, x:x + by.celle] = celle
 if mos is not None: cv2.imwrite(str(by.ud / 'raa.jpg'), mos, [cv2.IMWRITE_JPEG_QUALITY, 88])
-else: cv2.imwrite(str(by.ud / 'raa-kvart.jpg'), lille, [cv2.IMWRITE_JPEG_QUALITY, 88])
+else: cv2.imwrite(str(by.ud / 'raa-lille.jpg'), lille, [cv2.IMWRITE_JPEG_QUALITY, 88])
 del mos
 
-# --- 1. Fotoet (i kvart opløsning) ---
+# --- 1. Fotoet (i kvart/ottendedels opløsning) ---
 graa = cv2.cvtColor(lille, cv2.COLOR_BGR2GRAY).astype(np.float32)
-b, g, rr = [lille[..., i].astype(np.float32) for i in range(3)]
-middel = cv2.blur(graa, (9, 9)); spredning = np.sqrt(np.maximum(cv2.blur(graa * graa, (9, 9)) - middel ** 2, 0))
+middel = cv2.blur(graa, (K(9), K(9))); spredning = cv2.blur(graa * graa, (K(9), K(9)))
+spredning -= middel ** 2; np.maximum(spredning, 0, out=spredning); np.sqrt(spredning, out=spredning)
+b, g, rr = (lille[..., i].astype(np.int16) for i in range(3))          # int16: halv hukommelse af float32
 kandidat = ((middel > 30) & (middel < 115) & (spredning < 5) & (b >= rr - 2) & (g >= rr - 2)).astype(np.uint8)
-kandidat = cv2.morphologyEx(kandidat, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+del b, g, rr, middel
+kandidat = cv2.morphologyEx(kandidat, cv2.MORPH_OPEN, np.ones((K(5), K(5)), np.uint8))
 n, maerker, stat, _ = cv2.connectedComponentsWithStats(kandidat, connectivity=8)
-foto_vand = np.zeros_like(kandidat)
-for i in range(1, n):
-    if stat[i, cv2.CC_STAT_AREA] >= args.min_andel * kandidat.size: foto_vand[maerker == i] = 255
-foto_vand = cv2.morphologyEx(foto_vand, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))  # luk huller fra bølger og både
+# Store, sammenhængende flader: mindst min-andel af kortet, dog højst MIN_AREAL m² (på hele Aalborg ville 2 % være
+# 2,2 km², og fjorden er delt i stykker af broerne). For de mindre kort er 2 % under grænsen, så de er uændrede.
+MIN_AREAL = 100_000
+pixel_m2 = (D * by.m) * (D * by.m / by.sin_e)
+graense_px = min(args.min_andel * kandidat.size, MIN_AREAL / pixel_m2)
+behold = np.zeros(n, bool); behold[1:] = stat[1:, cv2.CC_STAT_AREA] >= graense_px
+foto_vand = behold[maerker].astype(np.uint8) * 255
+del maerker
+foto_vand = cv2.morphologyEx(foto_vand, cv2.MORPH_CLOSE, np.ones((K(15), K(15)), np.uint8))  # luk huller fra bølger og både
 
 
 def hent_osm():
@@ -103,7 +115,7 @@ if not args.uden_osm:
     for e in data['elements']:
         tags = e.get('tags', {})
         if e['type'] == 'way' and tags.get('natural') == 'coastline':
-            cv2.polylines(graense, [til_px([(p['lon'], p['lat']) for p in e['geometry']])], False, 255, 2)
+            cv2.polylines(graense, [til_px([(p['lon'], p['lat']) for p in e['geometry']])], False, 255, 2 if D == 4 else 1)
         elif e['type'] == 'way' and len(e.get('geometry', [])) > 2:
             cv2.fillPoly(flader, [til_px([(p['lon'], p['lat']) for p in e['geometry']])], 255)
         elif e['type'] == 'relation':
@@ -119,28 +131,37 @@ if not args.uden_osm:
     omr_k, fv = ramme(omr), foto_vand > 0
     tael, i_vand = np.bincount(omr_k.ravel(), minlength=n), np.bincount(omr_k[fv], minlength=n)
     er_vand = (tael > 0) & (i_vand >= .3 * np.maximum(tael, 1)); er_vand[0] = False
-    osm_vand = ramme(((er_vand[omr]) | (flader > 0)).astype(np.uint8) * 255)
+    osm_vand = ramme(er_vand[omr]).astype(np.uint8) * 255
+    del omr, omr_k
+    osm_vand[ramme(flader) > 0] = 255
     osm_vand[ramme(graense) > 0] = 0
+    del flader, huller
     # Det, der står i vandet: tydeligt lysere end vandet omkring (broer, både, moler) eller uroligt. Vandets egen
     # lysstyrke måles lokalt, fordi fotoene er forskellige (den yderste stribe mod vest er lysere).
     # Målt kun hvor fotoet selv viser vand: ellers trækker broens kørebane eller en plads (fx et springvand i OSM)
     # "vandet" op, så de ikke ser lysere ud end det. Langt fra fotovand bruges vandets samlede middel.
     vm = (foto_vand > 0).astype(np.float32)
-    vaegt = cv2.blur(vm, (121, 121))
-    lokal = np.where(vaegt > .02, cv2.blur(graa * vm, (121, 121)) / np.maximum(vaegt, 1e-3), np.median(graa[vm > 0]))
+    vaegt = cv2.blur(vm, (K(121), K(121)))
+    lokal = cv2.blur(graa * vm, (K(121), K(121))); lokal /= np.maximum(vaegt, 1e-3)
+    lokal[vaegt <= .02] = np.median(graa[vm > 0]); del vm, vaegt
     ikke_vand = (((graa > lokal + 28) | (spredning > 12)) & (osm_vand > 0)).astype(np.uint8)
-    ikke_vand = cv2.morphologyEx(ikke_vand, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
+    del lokal
+    if D == 4: ikke_vand = cv2.morphologyEx(ikke_vand, cv2.MORPH_OPEN, np.ones((2, 2), np.uint8))
     n2, m2, st2, _ = cv2.connectedComponentsWithStats(ikke_vand, connectivity=8)
-    stor = np.zeros(n2, bool); stor[1:] = st2[1:, cv2.CC_STAT_AREA] >= 12     # små lyse pletter er bølger og skum
-    ikke_vand = stor[m2]
+    stor = np.zeros(n2, bool); stor[1:] = st2[1:, cv2.CC_STAT_AREA] >= 12 * (4 / D) ** 2   # små lyse pletter er bølger og skum
+    ikke_vand = stor[m2]; del m2
     maske_foto = np.where(ikke_vand, 0, osm_vand).astype(np.uint8)
-    maske_foto = cv2.morphologyEx(maske_foto, cv2.MORPH_OPEN, np.ones((3, 3), np.uint8))
+    maske_foto = cv2.morphologyEx(maske_foto, cv2.MORPH_OPEN, np.ones((K(3), K(3)), np.uint8))
     print(f'OSM: {sum(1 for e in data["elements"] if e.get("tags", {}).get("natural") == "coastline")} kystlinjestykker, '
           f'foto alene {foto_vand.mean() / 255:.1%}, med OSM {maske_foto.mean() / 255:.1%}')
 
 # Masken gemmes i kvart opløsning (vand-kvart.png; mosaik.py bruger den til store kort) og for små kort også i fuld
 # opløsning (vand.png, som tegn.py, kontrol.py og mosaik.py bruger).
-cv2.imwrite(str(by.ud / 'vand-kvart.png'), maske_foto)
+if D != 4:      # gemmes altid i kvart opløsning, som mosaik.py forventer
+    kvart = cv2.resize(maske_foto, (by.bredde // 4, by.hoejde // 4), interpolation=cv2.INTER_LINEAR)
+    cv2.imwrite(str(by.ud / 'vand-kvart.png'), ((kvart > 127) * 255).astype(np.uint8)); del kvart
+else:
+    cv2.imwrite(str(by.ud / 'vand-kvart.png'), maske_foto)
 if by.bredde * by.hoejde <= SMAA:
     maske = cv2.resize(maske_foto, (by.bredde, by.hoejde), interpolation=cv2.INTER_LINEAR)
     maske = (cv2.GaussianBlur(maske, (0, 0), 2) > 127).astype(np.uint8) * 255
