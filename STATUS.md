@@ -295,6 +295,14 @@ lufthavnen og Kvickly samt Vestbyen og Hasseris, 4.492 celler; ring 2 Vejgaard, 
 Grønlandshavnen, 1.814; ring 3 Aalborg SV, Aalborg Øst, Tranders, universitetshospitalet, 1.920), indefra og ud.
 Rene vandceller springes over. Hver anden time samler `lokal/saml.sh` og sender til `indbakke/aalborg-stor/`.
 Logs: `out/aalborg-stor/nat.log`, `saml.log`.
+- 23.04: DHM-blokkene og terrængitteret færdige; rå celler og tegning startet (`nat.sh` skulle startes igen: skjult
+  startet manglede bash Git-værktøjernes sti). 12 s pr. celle, ca. 280 celler i timen.
+- 00.10-00.40: de genbrugte celler fra det samlede kort fik ikke rå celler med terræn (ringene springer dem over);
+  lavet separat (360 celler). Rettes i `ringe.py`/`nat.sh` til næste gang. `vand.py` løb tør for hukommelse på hele
+  Aalborg; regner nu store kort i 1/8 opløsning (6 GB) og bruger en fast mindste vandflade (0,1 km²).
+- 01.17, første samling sendt: 786 celler i mosaikken (466 nye), 35.300 fliser, 172 MB til `indbakke/aalborg-stor/`,
+  med `terraen.png`/`terraen.json`. Alle 8.586 rå celler er klar (01.12). Vandfladen ligger også, hvor der endnu
+  ikke er tegnet; en stor OSM-vandflade i Aalborg Øst kom med, før der var rå celler dér.
 
 
 ## Kendte fejl i kortet
