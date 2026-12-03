@@ -34,13 +34,17 @@ def ring(lon, lat):
 
 
 celler = {1: [], 2: [], 3: []}
+genbrug = []
 for k, r in by.celler():
-    if k0 <= k <= k1 and r0 <= r <= r1: continue                          # allerede tegnet (det samlede kort)
+    if k0 <= k <= k1 and r0 <= r <= r1:                                     # allerede tegnet (det samlede kort), men
+        genbrug.append(f'{k},{r}'); continue                                # skal have rå celler med terræn (mosaik.py)
     x, y = by.hjoerne(k, r)
     E, N = jord_flad(by, np.array(x + by.celle / 2), np.array(y + by.celle / 2))
     lon, lat = til_ll.transform(float(E), float(N))
     afstand = max(k0 - k, k - k1, r0 - r, r - r1, 0)                        # Chebyshev-afstand til det tegnede område
     celler[ring(lon, lat)].append((afstand, r, k))
+(by.ud / 'raa-genbrug.txt').write_text(' '.join(genbrug) + '\n')
+print(f'genbrugte celler: {len(genbrug)} (rå celler laves af nat.sh før ringene)')
 for i, c in celler.items():
     c.sort()
     (by.ud / f'ring{i}.txt').write_text('\n'.join(f'{k}_{r}' for _, r, k in c) + '\n')

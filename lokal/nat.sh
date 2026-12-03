@@ -23,7 +23,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File "$ROD/lokal/vaagen.ps1" 
 # Vent på terrængitteret (forberedelsen), og stop forberedelsens kørsel af raa.py for alle celler i én omgang
 # (containeren raa-stor fra out/<by>/forbered.sh): bidderne her laver dem i ringenes rækkefølge i stedet.
 until [ -f "$UD/terraen.png" ]; do sleep 30; done
-for i in 1 2 3 4 5 6; do docker rm -f raa-stor >/dev/null 2>&1 && log "stoppede raa-stor (erstattes af bidder)"; sleep 10; done
+for i in 1 2 3 4 5 6; do docker ps -q -f name=^raa-stor$ | grep -q . && docker rm -f raa-stor >/dev/null && log "stoppede raa-stor (erstattes af bidder)"; sleep 10; done
 
 # Bidder (kun første gang; findes de, bruges de igen, så rækkefølgen ligger fast)
 if ! ls "$N"/del-*.txt >/dev/null 2>&1; then
@@ -34,8 +34,15 @@ log "start: $(echo "$DELE" | wc -l) bidder à $BID celler, stop for nye bidder $
 
 for_sent() { [ "$(date +%H%M)" -ge "${SLUT/:/}" ] && [ "$(date +%H%M)" -lt 1200 ]; }
 
-# Rå celler, bid for bid (i baggrunden)
+# Rå celler, bid for bid (i baggrunden). Først de genbrugte cellers (fra ringe.py): de er allerede tegnet, men
+# mosaik.py skal bruge deres rå celler med terræn for at rette tegningerne ind.
 (
+  if [ -f "$UD/raa-genbrug.txt" ] && [ ! -f "$N/genbrug.ok" ]; then
+    log "raa: genbrugte celler starter"
+    MSYS_NO_PATHCONV=1 docker run --rm --name raa-del -e DATAFORSYNINGEN_TOKEN="$(tr -d '\r\n' < out/noegler/dataforsyningen.txt)" \
+      -v "$ROD:/r" -w /r/pipeline levendekort-pipeline python raa.py --by "$BY" --kun "$(cat "$UD/raa-genbrug.txt")" \
+      >> "$UD/raa-nat.log" 2>&1 && touch "$N/genbrug.ok" && log "raa: genbrugte celler færdig" || log "raa: genbrugte celler FEJL"
+  fi
   for d in $DELE; do
     ok=${d%.txt}.ok; [ -f "$ok" ] && continue
     for_sent && { log "raa: stopper ($SLUT)"; break; }
