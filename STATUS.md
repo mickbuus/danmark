@@ -306,6 +306,26 @@ Logs: `out/aalborg-stor/nat.log`, `saml.log`.
 - 03.19, anden samling sendt: 1.410 celler i mosaikken (1.090 nye, 4 bidder), 225 MB. Den falske vandflade i Aalborg
   Øst er væk. Ca. 300 celler i timen; 21 rene vandceller sprunget over indtil nu.
 - 05.26, tredje samling sendt: 1.949 celler i mosaikken (1.629 nye), 280 MB.
+- **07.01 stoppet som aftalt; sidste samling sendt 07.47:** 2.556 tegnede celler i kortet (320 genbrugt fra det
+  samlede kort, 2.236 nye i nat), 335 MB, 35.300 fliser med `terraen.png`/`terraen.json` i `indbakke/aalborg-stor/`.
+  Oversigt: `out/aalborg-stor/oversigt-nat-2026-12-03.jpg`.
+
+**Nået:** ring 1 er halvt tegnet (2.236 af 4.492 celler, 63 rene vandceller sprunget over): Nørresundby helt op
+mod lufthavnen og Kvickly ved Nørre Uttrup samt Vestbyen og Hasseris, som ét sammenhængende stykke omkring det
+samlede kort. Alle 8.586 rå celler med terræn (DHM) er klar, så de næste nætter kun skal tegne.
+
+**Mangler:** 2.256 celler af ring 1 (lufthavnens baner mod vest, de yderste marker mod nord og øst), hele ring 2
+(1.814: Vejgaard, Sofiendal, Frydendal, Grønlandshavnen) og ring 3 (1.920: Aalborg SV, Aalborg Øst, Tranders,
+universitetshospitalet). Ved ca. 280 celler i timen er det ca. 21 timer, altså omkring tre nætter mere. Vandfladen
+ligger også dér, hvor der endnu ikke er tegnet, så fjorden og søerne står i det sorte. En samling af hele kortet
+tager 40-45 min (mosaikken er enkelttrådet).
+
+**Genoptag:** `bash lokal/nat.sh aalborg-stor 06:45` (skjult: `Start-Process 'C:\Program Files\Git\usr\bin\bash.exe'
+-WindowStyle Hidden -WorkingDirectory <repo> -ArgumentList 'lokal/nat.sh','aalborg-stor','06:45'`). Den springer
+færdige rå og tegnede celler over (bid 0-7 er tegnet; hver af dem koster kun en indlæsning af modellen, ca. 1 min.)
+og fortsætter med bid 8 (`out/aalborg-stor/nat/del-008.txt`). Samling og
+afsendelse: `bash lokal/saml.sh aalborg-stor`. Rettet efter natten: `nat.sh` laver selv de genbrugte cellers rå
+celler først (`raa-genbrug.txt` fra `ringe.py`).
 
 
 ## Kendte fejl i kortet
