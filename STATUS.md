@@ -303,6 +303,8 @@ Logs: `out/aalborg-stor/nat.log`, `saml.log`.
 - 01.17, første samling sendt: 786 celler i mosaikken (466 nye), 35.300 fliser, 172 MB til `indbakke/aalborg-stor/`,
   med `terraen.png`/`terraen.json`. Alle 8.586 rå celler er klar (01.12). Vandfladen ligger også, hvor der endnu
   ikke er tegnet; en stor OSM-vandflade i Aalborg Øst kom med, før der var rå celler dér.
+- 03.19, anden samling sendt: 1.410 celler i mosaikken (1.090 nye, 4 bidder), 225 MB. Den falske vandflade i Aalborg
+  Øst er væk. Ca. 300 celler i timen; 21 rene vandceller sprunget over indtil nu.
 
 
 ## Kendte fejl i kortet
