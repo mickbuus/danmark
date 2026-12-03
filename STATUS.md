@@ -305,6 +305,7 @@ Logs: `out/aalborg-stor/nat.log`, `saml.log`.
   ikke er tegnet; en stor OSM-vandflade i Aalborg Øst kom med, før der var rå celler dér.
 - 03.19, anden samling sendt: 1.410 celler i mosaikken (1.090 nye, 4 bidder), 225 MB. Den falske vandflade i Aalborg
   Øst er væk. Ca. 300 celler i timen; 21 rene vandceller sprunget over indtil nu.
+- 05.26, tredje samling sendt: 1.949 celler i mosaikken (1.629 nye), 280 MB.
 
 
 ## Kendte fejl i kortet
