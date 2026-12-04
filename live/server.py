@@ -298,9 +298,19 @@ async def live_stop(request):
 
 
 async def live_afgange(request):
+    """Afgange fra ét stoppested, eller fra flere med komma imellem (fx begge sider af vejen), slået sammen.
+    ?antal= (højst 40) bruges af afgangstavlen på /tv/."""
     by = request.match_info['by']
-    svar = afgange(by, request.match_info['stop'], time.time()) if by in kort else None
-    if svar is None: raise web.HTTPNotFound()
+    try: antal = min(max(int(request.query.get('antal', 14)), 1), 40)
+    except ValueError: antal = 14
+    nu = time.time()
+    dele = [afgange(by, sid, nu, antal) for sid in request.match_info['stop'].split(',')[:8]] if by in kort else []
+    dele = [d for d in dele if d]
+    if not dele: raise web.HTTPNotFound()
+    svar = dict(dele[0])
+    if len(dele) > 1:
+        svar['id'] = ','.join(d['id'] for d in dele)
+        svar['afgange'] = sorted((a for d in dele for a in d['afgange']), key=lambda a: a['tid'])[:antal]
     return som_json(svar, 'no-store')
 
 
