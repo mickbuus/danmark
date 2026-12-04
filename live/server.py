@@ -2,7 +2,7 @@
 """Live-tjenesten bag levendekort.dk.
 
 GET /live/<by>  ->  hvad der bevæger sig på byens kort lige nu, i kortets pixelkoordinater:
-  busser og tog efter køreplanen (spor for de næste minutter), fly (adsb.lol) og skibe (AIS via aisstream.io).
+  busser og tog efter køreplanen (spor for de næste minutter), fly (adsb.lol, ellers adsb.fi) og skibe (AIS via aisstream.io).
 GET /live/<by>/tur/<id>  ->  én turs rute på kortet og hele dens køreplan.
 GET /live/<by>/stop  ->  stoppestederne på kortet;  /live/<by>/stop/<id>  ->  de næste afgange derfra.
 Miljøvariable: LIVE_WEB (mappe med <by>/kort.json), LIVE_DATA (lager til køreplan), LIVE_PORT,
@@ -33,7 +33,8 @@ ture = {}                      # by -> liste af ture (fra køreplanen)
 stoppesteder = {}              # by -> {stop-id: {navn, sted, x, y, afgange: [(afgang, tur-nr), ...]}} for stop på kortet
 plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
-fly_pause = {}                 # by -> spørg ikke adsb.lol før dette tidspunkt (efter en fejl)
+fly_pause = {}                 # by eller kilde -> spørg ikke før dette tidspunkt (efter en fejl)
+fly_kilde = {}                 # by -> den kilde, flyene sidst kom fra
 skibe = {}                     # mmsi -> dict
 sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
 vejr = {}                      # by -> {temp, nedboer, sne, snedybde, skyer, vind, vindretning, kode, t}
@@ -134,18 +135,25 @@ def tur(by, tur_id):
 # ---------- Fly ----------
 async def hent_fly(app, by):
     k = kort[by]
-    radius_nm = 12
-    try:
-        async with app['session'].get(f'https://api.adsb.lol/v2/point/{k.center[1]:.4f}/{k.center[0]:.4f}/{radius_nm}',
-                                      timeout=aiohttp.ClientTimeout(total=10)) as r:
-            r.raise_for_status(); data = await r.json(content_type=None)
-    except Exception as fejl:
-        # Prøv ikke igen før om et minut (ved 429 "Too Many Requests" om fem); ellers spørges der hvert andet sekund.
-        vent = 300 if getattr(fejl, 'status', 0) == 429 else 60
-        log.warning('fly: %s (prøver igen om %d s)', fejl, vent)
-        fly_pause[by] = time.time() + vent; return
+    radius_nm, lat, lon = 12, f'{k.center[1]:.4f}', f'{k.center[0]:.4f}'
+    # adsb.lol først, ellers adsb.fi (samme dataformat; begge frivillige netværk uden nøgle). En kilde, der fejler,
+    # springes over i et minut (ved 429 "Too Many Requests" i fem), så den ikke spørges hvert andet sekund.
+    data = None
+    for navn, url in (('adsb.lol', f'https://api.adsb.lol/v2/point/{lat}/{lon}/{radius_nm}'),
+                      ('adsb.fi', f'https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{radius_nm}')):
+        if time.time() < fly_pause.get(navn, 0): continue
+        try:
+            async with app['session'].get(url, timeout=aiohttp.ClientTimeout(total=10)) as r:
+                r.raise_for_status(); data = await r.json(content_type=None)
+            fly_kilde[by] = navn; break
+        except Exception as fejl:
+            vent = 300 if getattr(fejl, 'status', 0) == 429 else 60
+            log.warning('fly fra %s: %s (springes over i %d s)', navn, fejl, vent)
+            fly_pause[navn] = time.time() + vent
+    if data is None:
+        fly_pause[by] = time.time() + 60; return
     nu, ud = time.time(), []
-    for a in data.get('ac') or []:
+    for a in data.get('ac') or data.get('aircraft') or []:
         if a.get('lat') is None or a.get('t') == 'TWR' or a.get('seen_pos', 99) > 30: continue
         hoejde = a.get('alt_geom', a.get('alt_baro'))
         hoejde_m = 0 if hoejde in (None, 'ground') else max(float(hoejde) * FOD, 0)
@@ -279,7 +287,7 @@ async def live(request):
     svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'kiggere': andre_kiggere(by, selv, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
             'skibe': skibe_i(by, nu),
             'vejr': {n: v for n, v in vejr[by].items() if n != 't'} if by in vejr and nu - vejr[by]['t'] < 3600 else None,
-            'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': 'adsb.lol',
+            'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': fly_kilde.get(by, 'adsb.lol'),
                        'skibe': 'aisstream.io' if AIS_NOEGLE else 'slået fra', 'vejr': 'open-meteo.com'}}
     return web.json_response(svar, headers={'Cache-Control': 'no-store'}, dumps=lambda o: json.dumps(o, separators=(',', ':'), ensure_ascii=False))
 
