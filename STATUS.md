@@ -353,6 +353,11 @@ processen `bash.exe` med `nat.sh`). Docker Desktop skulle startes efter genstart
   tegnede. Tegningen var da nået til 2.780 celler (ring 1, bid 8).
 - 18.49: sendt med 3.098 tegnede celler (udgave 8b495f3fef). Tegningen var da nået til 3.368 celler (bid 10),
   ca. 290 celler i timen.
+- 23.22: sendt med `mosaik.py --fyld-raa` til `indbakke/aalborg-stor-foto/` (udgave d590da2045, 35.300 fliser,
+  1,06 GB): 3.919 tegnede celler og 4.498 rå skråfotos, hvor der endnu ikke er tegnet. Oversigt i
+  `out/aalborg-stor/oversigt-foto.jpg`. Mosaikken tager ca. 2 timer med alle celler (mod ~50 min ellers). At se på:
+  kridtgraven ved Rørdal står lyst turkis fra fotoet med en kantet vandplet, og fjordkanten yderst mod vest er
+  trappet, hvor vandet følger cellerne.
 
 
 ## Kendte fejl i kortet
