@@ -337,6 +337,14 @@ og fortsætter med bid 8 (`out/aalborg-stor/nat/del-008.txt`). Samling og
 afsendelse: `bash lokal/saml.sh aalborg-stor`. Rettet efter natten: `nat.sh` laver selv de genbrugte cellers rå
 celler først (`raa-genbrug.txt` fra `ringe.py`).
 
+**Fortsat 4/12 kl. 15.50** (gren `aalborg-nat`, `main` flettet ind): `nat.sh` startet skjult igen fra 2.556
+tegnede celler; den stopper først for nye bidder kl. 06.45, medmindre den stoppes (`docker stop tegn-stor` og
+processen `bash.exe` med `nat.sh`). Docker Desktop skulle startes efter genstarten
+(`%LOCALAPPDATA%\Programs\DockerDesktop\Docker Desktop.exe`).
+- `mosaik.py` lægger nu ikke vand, hvor landet omkring endnu ikke er tegnet: kun på tegnet land (og indlagte kort)
+  og i rene vandceller, som tegningen sprang over, med en tegnet celle højst 2 celler væk. Det samlede kort er
+  uændret (samme fingeraftryk 5a39cfef1e). Hver anden time samles og sendes der til `indbakke/aalborg-stor/`.
+
 
 ## Kendte fejl i kortet
 
