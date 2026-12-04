@@ -346,6 +346,8 @@ processen `bash.exe` med `nat.sh`). Docker Desktop skulle startes efter genstart
   uændret (samme fingeraftryk 5a39cfef1e). Hver anden time samles og sendes der til `indbakke/aalborg-stor/`.
 - 16.48: sendt med 2.564 tegnede celler (udgave c204e2ae8c, 35.300 fliser, vand 9,6 %). Intet vand uden for det
   tegnede. Tegningen var da nået til 2.780 celler (ring 1, bid 8).
+- 18.49: sendt med 3.098 tegnede celler (udgave 8b495f3fef). Tegningen var da nået til 3.368 celler (bid 10),
+  ca. 290 celler i timen.
 
 
 ## Kendte fejl i kortet
