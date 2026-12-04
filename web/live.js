@@ -184,13 +184,21 @@ window.levende = window.levende || {};
   function opdaterStatus() {
     if (!status) return;
     if (!data) { status.textContent = 'Live-data er ikke tilgængelige lige nu.'; opdaterBiler(); return; }
-    const nu = nuTid();
-    const paaKort = data.koeretoejer.filter(k => sted(k.spor, nu)).length;
-    const dele = [];
-    if (data.kilder.koeretoejer !== 'køreplan') dele.push(data.kilder.koeretoejer);
-    else dele.push(`${paaKort} ${paaKort === 1 ? 'bus eller tog' : 'busser og tog'} efter køreplanen`);
-    if (data.fly.length) dele.push(`${data.fly.length} fly`);
-    if (data.skibe.length) dele.push(`${data.skibe.length} ${data.skibe.length === 1 ? 'skib' : 'skibe'}`);
+    // Tæl det, der er i billedet lige nu (kortet er stort; hele byens tal siger ikke så meget).
+    const nu = nuTid(), b = viser.viewport.viewportToImageRectangle(viser.viewport.getBounds(true));
+    const inde = (x, y) => x >= b.x && y >= b.y && x <= b.x + b.width && y <= b.y + b.height;
+    let busser = 0, tog = 0;
+    for (const k of data.koeretoejer) { const p = sted(k.spor, nu); if (p && inde(p.x, p.y)) k.type === 'tog' ? tog++ : busser++; }
+    const skibe = data.skibe.filter(s => inde(s.x, s.y)).length, fly = data.fly.filter(f => inde(f.x, f.y - f.op)).length;
+    const n = (tal, en, flere) => `${tal} ${tal === 1 ? en : flere}`;
+    const talt = [];
+    if (data.kilder.koeretoejer === 'køreplan' && (busser || tog))
+      talt.push([busser && n(busser, 'bus', 'busser'), tog && n(tog, 'tog', 'tog')].filter(Boolean).join(' og ') + ' efter køreplanen');
+    if (skibe) talt.push(n(skibe, 'skib', 'skibe'));
+    if (fly) talt.push(`${fly} fly`);
+    if (talt.length) talt[talt.length - 1] += ' i billedet';
+    else talt.push(data.kilder.koeretoejer === 'køreplan' ? 'Ingen busser, skibe eller fly i billedet' : 'Ingen skibe eller fly i billedet');
+    const dele = data.kilder.koeretoejer !== 'køreplan' ? [data.kilder.koeretoejer, ...talt] : talt;
     if (kiggere.size) dele.push(`${kiggere.size} ${kiggere.size === 1 ? 'anden kigger' : 'andre kigger'} med`);
     status.textContent = dele.join(' · ');
     opdaterBiler();
@@ -208,7 +216,7 @@ window.levende = window.levende || {};
     bilknap.hidden = !trafik.klar;
     const n = trafik.biler.length;
     bilknap.setAttribute('aria-pressed', String(trafik.paa));
-    bilknap.textContent = trafik.paa ? `${n} simulerede biler` : 'Simulerede biler: slået fra';
+    bilknap.textContent = trafik.paa ? (n === 1 ? '1 simuleret bil' : `${n} simulerede biler`) : 'Simulerede biler: slået fra';
     bilknap.title = trafik.paa ? 'Bilerne er opdigtede og viser ikke rigtig trafik. Tryk for at skjule dem.' : 'Tryk for at vise simuleret biltrafik';
   }
   if (bilknap) bilknap.onclick = () => {
@@ -764,6 +772,6 @@ window.levende = window.levende || {};
     marker(x, y) { markering = { x, y, til: performance.now() + 5000 }; },
   });
 
-  hent(); setInterval(hent, 10000); setInterval(opdaterStatus, 2000);
+  hent(); setInterval(hent, 10000); setInterval(opdaterStatus, 2000); viser.addHandler('animation-finish', opdaterStatus);
   if (UDEN.has('live')) { laerred.hidden = true; glLaerred.remove(); } else requestAnimationFrame(tegn);
 })();

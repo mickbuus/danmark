@@ -172,3 +172,9 @@ body[data-by] .skilt { width: min(330px, calc(100vw - 32px)); }
   .kilde { left: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-top-left-radius: 0; cursor: pointer; }
   .kilde:focus, .kilde:focus-within { white-space: normal; outline: none; }
 }
+
+/* Minikortet (OpenSeadragons navigator) */
+.navigator { border: 2px solid var(--papir) !important; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 14px rgb(0 0 0 / .25);
+  margin: 16px !important; }
+.navigator .displayregion { border-width: 2px !important; border-radius: 2px; box-shadow: 0 0 0 9999px rgb(0 0 0 / .12); }
+@media (max-width: 640px) { .navigator { margin: 0 0 30px 10px !important; } }
