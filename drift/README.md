@@ -27,6 +27,18 @@ Scriptet henter fra GitHub, bygger begge images og genstarter containerne. Tjek 
 docker ps --filter name=levendekort
 ```
 
+## Store kort uden for git
+
+Kort tegnet på pc'en sendes med `lokal/send_fliser.sh` til `/opt/levendekort-data/indbakke/<navn>/` (en SSH-nøgle,
+der kun kan bruge rsync til indbakken). Læg dem i drift med:
+
+```bash
+bash /opt/levendekort/drift/udgiv.sh <navn> <by>
+```
+
+Fliserne kopieres til `/opt/levendekort-data/fliser/<fingeraftryk>/`, som webcontaineren viser skrivebeskyttet
+under `/kort/fliser/`. `web/<by>/kort.json` peger derhen. Commit kort.json og kør opdateringen.
+
 ## Skibe (valgfrit)
 
 Opret en gratis nøgle på aisstream.io, læg den i `/opt/levendekort/drift/.env` og kør opdateringen igen:

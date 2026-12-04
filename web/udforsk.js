@@ -158,7 +158,7 @@
     besked('Finder din position …', 15000);
     navigator.geolocation.getCurrentPosition(pos => {
       const her = kortpixel(pos.coords.longitude, pos.coords.latitude), tolerance = Math.min(pos.coords.accuracy || 0, 40);
-      const steder = (kun ? [kun] : L.steder()).map(s => ({ s, m: afstand(her, [s.x, s.y]) })).sort((a, b) => a.m - b.m);
+      const steder = (kun ? [kun] : L.steder()).map(s => ({ s, m: afstand(her, [s.x, s.yf ?? s.y]) }))   // flade pixels: telefonens position er uden terræn.sort((a, b) => a.m - b.m);
       const naermest = steder[0];
       if (!naermest) { besked('Der er ingen seværdigheder på kortet.'); return; }
       if (naermest.m <= NAER + tolerance) {
