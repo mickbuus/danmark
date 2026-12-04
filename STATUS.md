@@ -344,6 +344,8 @@ processen `bash.exe` med `nat.sh`). Docker Desktop skulle startes efter genstart
 - `mosaik.py` lægger nu ikke vand, hvor landet omkring endnu ikke er tegnet: kun på tegnet land (og indlagte kort)
   og i rene vandceller, som tegningen sprang over, med en tegnet celle højst 2 celler væk. Det samlede kort er
   uændret (samme fingeraftryk 5a39cfef1e). Hver anden time samles og sendes der til `indbakke/aalborg-stor/`.
+- 16.48: sendt med 2.564 tegnede celler (udgave c204e2ae8c, 35.300 fliser, vand 9,6 %). Intet vand uden for det
+  tegnede. Tegningen var da nået til 2.780 celler (ring 1, bid 8).
 
 
 ## Kendte fejl i kortet
