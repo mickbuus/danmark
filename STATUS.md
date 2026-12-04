@@ -4,6 +4,15 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 
 ## I drift
 
+- **Hele Aalborg** (4/12 nat): levendekort.dk/aalborg er nu hele kortet fra `byer/aalborg-stor`, 94.848 x 72.448 px,
+  fliseudgave d590da2045 (1,1 GB i /opt/levendekort-data/fliser, udgivet med `drift/udgiv.sh aalborg-stor-foto aalborg`).
+  4.088 af 8.586 celler er tegnet; resten er rå skråfotos (`mosaik.py --fyld-raa`), som erstattes af tegning ved hver ny
+  sending fra pc'en. Kildelinjen siger, at fotoet ses, hvor der ikke er tegnet. Vejnet 814,7 km, 81 seværdigheder,
+  husmaske over 46.011 huse i 105 fliser (`skjul.json` + `skjul/<i>_<j>.png` i kvart opløsning; siden henter kun
+  dem på skærmen, `skjul-lille.png` bruges til klik). Kendte fejl: grå, trappede fotofelter i lavvandet ved
+  Ulvedybet og kantede farveskift i kalksøen ved Aalborg Portland (tegnede mod fotofelter). Prøvesiden
+  /kort/fliser/proeve-foto.html kan slettes.
+
 - **Aalborg og Nørresundby som ét kort** (2/12): levendekort.dk/aalborg, 16.000 x 17.792 px (`byer/aalborg-samlet`,
   PR #2, fliser fra grenen `data-aalborg-samlet`). Midtbyen er de 80 OpenAI-celler, lagt ind ved (6273, 10498);
   Nørresundby (252 celler) og 68 nye celler syd for fjorden er tegnet lokalt; skellet over land er blødt ud over

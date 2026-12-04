@@ -26,7 +26,11 @@ ETAGER = {'apartments': 4, 'residential': 4, 'yes': 3, 'commercial': 4, 'office'
           'shed': 1, 'kiosk': 1, 'service': 1, 'parking': 3}
 SPRING = {'roof', 'carport', 'construction', 'ruins', 'bunker', 'no'}   # tage uden vægge o.l.: skjuler ikke jorden
 NEDERST = 2.0         # meter: lavere end dette viskes intet ud (se ovenfor)
-SKALA = .5            # maskens opløsning i forhold til kortet
+SKALA = .5            # maskens opløsning i forhold til kortet (små kort)
+STOR = 64e6           # kort med en maske over så mange pixels gemmes i fliser (browsere kan ikke åbne ét kæmpebillede)
+SKALA_STOR = .25      # ... i kvart opløsning (0,43 m pr. pixel i Aalborg)
+FLISE = 2048          # maskepixels pr. flise
+LILLE = 2048          # oversigtsmasken (til at afgøre, om et køretøj kan klikkes på) er højst så stor
 
 ap = argparse.ArgumentParser(description=__doc__)
 ap.add_argument('--by', default='aalborg')
@@ -79,6 +83,7 @@ def ringe(e):
     return [mb['geometry'] for mb in e.get('members', []) if mb.get('role') == 'outer' and mb.get('geometry')]
 
 
+if k['bredde'] * k['hoejde'] * SKALA ** 2 > STOR: SKALA = SKALA_STOR
 W, H = math.ceil(k['bredde'] * SKALA), math.ceil(k['hoejde'] * SKALA)
 maske = Image.new('L', (W, H), 0)
 tegn = ImageDraw.Draw(maske)
@@ -98,6 +103,28 @@ for e in hent()['elements']:
         for i in range(len(pkt) - 1): tegn.polygon([a[i], a[i + 1], b[i + 1], b[i]], fill=255)
         antal += 1
 
-ud = Image.new('LA', (W, H), 0); ud.putalpha(maske)
-ud.save(mappe / 'skjul.png', optimize=True)
-print(f'{antal} huse -> {mappe / "skjul.png"} ({W} x {H}, {(mappe / "skjul.png").stat().st_size // 1024} kB)')
+import shutil
+def gem(billede, fil):
+    ud = Image.new('LA', billede.size, 0); ud.putalpha(billede); ud.save(fil, optimize=True)
+
+
+for gammel in (mappe / 'skjul.png', mappe / 'skjul.json'): gammel.unlink(missing_ok=True)
+shutil.rmtree(mappe / 'skjul', ignore_errors=True)
+if W * H <= STOR:
+    gem(maske, mappe / 'skjul.png')
+    print(f'{antal} huse -> {mappe / "skjul.png"} ({W} x {H}, {(mappe / "skjul.png").stat().st_size // 1024} kB)')
+else:
+    # Fliser på FLISE x FLISE maskepixels (skjul/<kolonne>_<række>.png); fliser uden huse gemmes ikke.
+    # skjul.json fortæller siden, hvilke der findes, og peger på en lille oversigtsmaske.
+    (mappe / 'skjul').mkdir()
+    har, stoerrelse = [], 0
+    for j in range(math.ceil(H / FLISE)):
+        for i in range(math.ceil(W / FLISE)):
+            stk = maske.crop((i * FLISE, j * FLISE, min((i + 1) * FLISE, W), min((j + 1) * FLISE, H)))
+            if stk.getbbox() is None: continue
+            f = mappe / 'skjul' / f'{i}_{j}.png'; gem(stk, f); har.append(f'{i}_{j}'); stoerrelse += f.stat().st_size
+    f_lille = LILLE / max(W, H)
+    gem(maske.resize((max(1, round(W * f_lille)), max(1, round(H * f_lille))), Image.BOX), mappe / 'skjul-lille.png')
+    (mappe / 'skjul.json').write_text(json.dumps({'skala': SKALA, 'flise': FLISE, 'bredde': W, 'hoejde': H, 'fliser': har,
+                                                  'lille': 'skjul-lille.png', 'lilleSkala': SKALA * f_lille}))
+    print(f'{antal} huse -> {mappe / "skjul"}/ ({W} x {H}, {len(har)} fliser, {stoerrelse // 1024} kB) og skjul.json')

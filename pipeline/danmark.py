@@ -15,7 +15,7 @@ LON0, LAT0, K = 10.5, 56.0, 300.0                        # projektion: kortenhed
 COS0 = math.cos(math.radians(LAT0))
 UDSNIT = (7.75, 54.45, 13.15, 57.85)                      # lon/lat, der skal være med på kortet
 BORNHOLM_FLYT = (-2.45, -0.5)
-UDSNIT_TEKST = {'aalborg': 'midtby og Nørresundby'}          # vises på forsiden under byens navn                             # Bornholm flyttes (grader) ind i boksen
+UDSNIT_TEKST = {'aalborg': 'hele byen og Nørresundby'}          # vises på forsiden under byens navn                             # Bornholm flyttes (grader) ind i boksen
 
 
 def proj(lon, lat): return ((lon - LON0) * COS0 * K, -(lat - LAT0) * K)

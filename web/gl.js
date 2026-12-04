@@ -25,7 +25,7 @@ window.lavGLLag = (laerred, tekst2d) => {
     'precision mediump float; varying vec2 u; uniform sampler2D m; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, texture2D(m, u).a); }');
   if (!farveP || !maskeP) return null;
   const buf = gl.createBuffer(), maskeBuf = gl.createBuffer();
-  let maskeTekstur = null;
+  const teksturer = new Map();   // husmaske-billede -> tekstur (store kort har masken i fliser)
 
   let data = new Float32Array(6 * 65536), n = 0;                 // x, y, r, g, b, a (formultipliceret alfa)
   function punkt(x, y, c) {
@@ -127,9 +127,11 @@ window.lavGLLag = (laerred, tekst2d) => {
       gl.disableVertexAttribArray(ac);
     },
     // Husmasken (et billede eller lærred med alfa) lagt hen over kortet fra (x0, y0) til (x1, y1) i enhedspixels.
+    glem(billede) { const t = teksturer.get(billede); if (t) { gl.deleteTexture(t); teksturer.delete(billede); } },
     maske(billede, x0, y0, x1, y1) {
+      let maskeTekstur = teksturer.get(billede);
       if (!maskeTekstur) {
-        maskeTekstur = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, maskeTekstur);
+        maskeTekstur = gl.createTexture(); teksturer.set(billede, maskeTekstur); gl.bindTexture(gl.TEXTURE_2D, maskeTekstur);
         gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, billede);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
         gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);

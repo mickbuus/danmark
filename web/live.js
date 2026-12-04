@@ -27,24 +27,63 @@ window.levende = window.levende || {};
   let glLag = null;
   try { glLag = window.lavGLLag && adr.get('lag') !== '2d' ? lavGLLag(glLaerred, ctx2d) : null; } catch (e) { glLag = null; }
   if (!glLag) glLaerred.remove();
-  let skjulLille = null;   // masken skaleret ned til højst 4096 px (mange telefoners grænse for teksturer)
-  const skjul = new Image(); let skjulKlar = false, skjulPrik = null;
-  skjul.onload = () => {
-    skjulKlar = true;
+  // Husmasken (se pipeline/skjul.py): små kort har ét billede (skjul.png, halv opløsning); store kort har fliser
+  // (skjul.json + skjul/<i>_<j>.png), som hentes, efterhånden som man ser dem. Den lille oversigt bruges til at
+  // afgøre, om et køretøj står bag et hus og derfor ikke kan klikkes på.
+  let skjulInfo = null, skjulPrik = null;
+  const skjulFliser = new Map();     // 'i_j' -> billede, ældst brugte først
+  function lavPrik(billede, mapPxPrCelle, maks) {
     try {
-      const f = Math.min(1, 4096 / Math.max(skjul.width, skjul.height)), c = document.createElement('canvas');
-      c.width = Math.round(skjul.width * f); c.height = Math.round(skjul.height * f); c.getContext('2d').drawImage(skjul, 0, 0, c.width, c.height);
-      skjulLille = c;
+      const f = Math.min(1, maks / Math.max(billede.width, billede.height)), c = document.createElement('canvas');
+      c.width = Math.ceil(billede.width * f); c.height = Math.ceil(billede.height * f);
+      const g = c.getContext('2d'); g.drawImage(billede, 0, 0, c.width, c.height);
+      skjulPrik = { b: c.width, h: c.height, f: mapPxPrCelle / f, d: g.getImageData(0, 0, c.width, c.height).data };
     } catch (e) {}
-    try {   // groft gitter (1/8 af masken) til at afgøre, om et køretøj kan klikkes på
-      const c = document.createElement('canvas'); c.width = Math.ceil(skjul.width / 8); c.height = Math.ceil(skjul.height / 8);
-      const g = c.getContext('2d'); g.drawImage(skjul, 0, 0, c.width, c.height);
-      skjulPrik = { b: c.width, h: c.height, d: g.getImageData(0, 0, c.width, c.height).data };
-    } catch (e) {}
+  }
+  function enkeltMaske() {
+    const b = new Image();
+    b.onload = () => {
+      const f = Math.min(1, 4096 / Math.max(b.width, b.height)), c = document.createElement('canvas');   // telefoners teksturgrænse
+      try { c.width = Math.round(b.width * f); c.height = Math.round(b.height * f); c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); } catch (e) {}
+      skjulInfo = { enkelt: b, lille: c };
+      lavPrik(b, 2, b.width / 8);
+    };
+    b.src = 'skjul.png';
+  }
+  fetch('skjul.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return enkeltMaske();
+    j.har = new Set(j.fliser); skjulInfo = j;
+    const l = new Image(); l.onload = () => lavPrik(l, 1 / j.lilleSkala, l.width); l.src = j.lille;
+  }).catch(enkeltMaske);
+  // Maskens stykker på skærmen: [{ billede, x0, y0, x1, y1 }] i skærmpixels. ho og vn er kortets hjørner på skærmen.
+  function maskeStykker(ho, vn, w, h) {
+    if (!skjulInfo || !kortStr) return [];
+    if (skjulInfo.enkelt) return [{ billede: glLag ? skjulInfo.lille : skjulInfo.enkelt, x0: ho.x, y0: ho.y, x1: vn.x, y1: vn.y, helt: true }];
+    const sx = (vn.x - ho.x) / kortStr[0], sy = (vn.y - ho.y) / kortStr[1], F = skjulInfo.flise / skjulInfo.skala;
+    const i0 = Math.max(0, Math.floor(-ho.x / sx / F)), i1 = Math.floor(Math.min(kortStr[0] - 1, (w - ho.x) / sx) / F);
+    const j0 = Math.max(0, Math.floor(-ho.y / sy / F)), j1 = Math.floor(Math.min(kortStr[1] - 1, (h - ho.y) / sy) / F);
+    if ((i1 - i0 + 1) * (j1 - j0 + 1) > 24) return [];   // så langt ude er køretøjerne alligevel kun prikker
+    const ud = [];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const n = `${i}_${j}`; if (!skjulInfo.har.has(n)) continue;
+      let b = skjulFliser.get(n);
+      if (b) skjulFliser.delete(n); else { b = new Image(); b.src = `skjul/${n}.png`; }
+      skjulFliser.set(n, b);
+      if (!b.complete || !b.naturalWidth) continue;
+      ud.push({ billede: b, x0: ho.x + i * F * sx, y0: ho.y + j * F * sy,
+        x1: ho.x + (i * F + b.naturalWidth / skjulInfo.skala) * sx, y1: ho.y + (j * F + b.naturalHeight / skjulInfo.skala) * sy });
+    }
+    while (skjulFliser.size > 40) {   // glem de fliser, der ikke er brugt længst
+      const [n, b] = skjulFliser.entries().next().value; skjulFliser.delete(n); if (glLag && glLag.glem) glLag.glem(b);
+    }
+    return ud;
+  }
+  // Står kortpunktet (x, y) bag et hus? (groft gitter)
+  const bagHus = (x, y) => {
+    if (!skjulPrik) return false;
+    const gx = Math.floor(x / skjulPrik.f), gy = Math.floor(y / skjulPrik.f);
+    return gx >= 0 && gy >= 0 && gx < skjulPrik.b && gy < skjulPrik.h && skjulPrik.d[(gy * skjulPrik.b + gx) * 4 + 3] > 128;
   };
-  skjul.src = 'skjul.png';
-  // Står kortpunktet (x, y) bag et hus? (masken har halv opløsning, gitteret 1/16 af kortet)
-  const bagHus = (x, y) => { if (!skjulPrik) return false; const i = Math.floor(y / 16) * skjulPrik.b + Math.floor(x / 16); return x >= 0 && y >= 0 && x < skjulPrik.b * 16 && y < skjulPrik.h * 16 && skjulPrik.d[i * 4 + 3] > 128; };
   const BLAEK = '#16323a';
   const VOGN = {   // længde, bredde, højde i meter; tag-, side- og endefarve; mindste længde på skærmen i pixels
     bus: { l: 12, b: 2.55, h: 3.1, tag: '#ffe07a', side: '#ffd23f', ende: '#e0b020', tekst: BLAEK, mindst: 17 },
@@ -523,7 +562,7 @@ window.levende = window.levende || {};
         for (const t of ting) t.tegn();
         ctx = hoved; glLag.skjulTekst = false;
         glLag.tegn(kortStr ? [ho.x * dpr, ho.y * dpr, (vn.x - ho.x) * dpr, (vn.y - ho.y) * dpr] : null);
-        if (skjulLille && kortStr) glLag.maske(skjulLille, ho.x * dpr, ho.y * dpr, vn.x * dpr, vn.y * dpr);
+        if (kortStr) for (const m of maskeStykker(ho, vn, w, h)) glLag.maske(m.billede, m.x0 * dpr, m.y0 * dpr, m.x1 * dpr, m.y1 * dpr);
       } else {
       if (lag.width !== laerred.width || lag.height !== laerred.height) { lag.width = laerred.width; lag.height = laerred.height; }
       ctx = lagCtx; ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
@@ -531,15 +570,16 @@ window.levende = window.levende || {};
       if (kortStr) { ctx.beginPath(); ctx.rect(ho.x, ho.y, vn.x - ho.x, vn.y - ho.y); ctx.clip(); }
       for (const t of ting) t.tegn();
       ctx.restore();
-      if (skjulKlar && kortStr) {
-        // Kun den del af masken, der er på skærmen (hele masken skaleret hvert billede er tungt på en telefon).
-        const sx = skjul.width / (vn.x - ho.x), sy = skjul.height / (vn.y - ho.y);
-        const x0 = Math.max(0, -ho.x), y0 = Math.max(0, -ho.y), x1 = Math.min(vn.x - ho.x, w - ho.x), y1 = Math.min(vn.y - ho.y, h - ho.y);
-        if (x1 > x0 && y1 > y0) {
-          ctx.globalCompositeOperation = 'destination-out';
-          ctx.drawImage(skjul, x0 * sx, y0 * sy, (x1 - x0) * sx, (y1 - y0) * sy, ho.x + x0, ho.y + y0, x1 - x0, y1 - y0);
-          ctx.globalCompositeOperation = 'source-over';
+      if (kortStr) {
+        // Kun de dele af masken, der er på skærmen (hele masken skaleret hvert billede er tungt på en telefon).
+        ctx.globalCompositeOperation = 'destination-out';
+        for (const m of maskeStykker(ho, vn, w, h)) {
+          const bw = m.billede.naturalWidth || m.billede.width, bh = m.billede.naturalHeight || m.billede.height;
+          const sx = bw / (m.x1 - m.x0), sy = bh / (m.y1 - m.y0);
+          const x0 = Math.max(m.x0, 0), y0 = Math.max(m.y0, 0), x1 = Math.min(m.x1, w), y1 = Math.min(m.y1, h);
+          if (x1 > x0 && y1 > y0) ctx.drawImage(m.billede, (x0 - m.x0) * sx, (y0 - m.y0) * sy, (x1 - x0) * sx, (y1 - y0) * sy, x0, y0, x1 - x0, y1 - y0);
         }
+        ctx.globalCompositeOperation = 'source-over';
       }
       ctx = hoved;
       if (lag.width && lag.height) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.drawImage(lag, 0, 0); ctx.restore(); }
