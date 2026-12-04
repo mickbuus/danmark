@@ -15,6 +15,14 @@ window.levende = window.levende || {};
   // Med WebGL tegnes køretøjerne på et lærred for sig under 2D-lærredet (gl.js); ellers på 2D-laget ovenfor.
   // Afprøvning på telefonen: ?fps viser billeder pr. sekund; ?uden=biler,koeretoejer,skilte,lys,regn,live slår dele fra.
   const adr = new URLSearchParams(location.search), UDEN = new Set((adr.get('uden') || '').split(',').filter(Boolean));
+  // Lag, der kan slås fra i lagpanelet (huskes i browseren) eller i adressen med ?uden=...
+  const LAG = [['koeretoejer', 'Busser og tog', 'efter køreplanen'], ['skibe', 'Skibe'], ['fly', 'Fly'],
+    ['biler', 'Simulerede biler', 'opdigtede, ikke rigtig trafik'], ['stop', 'Stoppesteder'], ['skilte', 'Seværdigheder'],
+    ['kiggere', 'Andre besøgende'], ['regn', 'Regn og sne'], ['minikort', 'Minikort']];
+  let SKJULT = new Set();
+  try { SKJULT = new Set(JSON.parse(localStorage.getItem('levendekort-lag') || '[]')); } catch (e) {}
+  const skjult = n => UDEN.has(n) || SKJULT.has(n);
+  const taelling = {};    // lag -> antal i billedet (vises i lagpanelet)
   let lysVaerdi = null;
   if (adr.has('fps')) {
     const maaler = Object.assign(document.createElement('div'), { className: 'fpsmaaler' }); document.body.append(maaler);
@@ -157,7 +165,7 @@ window.levende = window.levende || {};
   function kigSted(k, nu) { const f = Math.min((nu - k.t0) / 2500, 1), e = f * f * (3 - 2 * f); return { x: k.fra.x + (k.x - k.fra.x) * e, y: k.fra.y + (k.y - k.fra.y) * e }; }
   // Hver anden besøgende: en lille farvet prik midt i det, de ser.
   function tegnKiggere(skala, synlig) {
-    if (UDEN.has('kiggere') || !kiggere.size) return;
+    if (skjult('kiggere') || !kiggere.size) return;
     const nu = performance.now();
     for (const [id, k] of kiggere) {
       const s = kigSted(k, nu), p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
@@ -190,12 +198,17 @@ window.levende = window.levende || {};
     let busser = 0, tog = 0;
     for (const k of data.koeretoejer) { const p = sted(k.spor, nu); if (p && inde(p.x, p.y)) k.type === 'tog' ? tog++ : busser++; }
     const skibe = data.skibe.filter(s => inde(s.x, s.y)).length, fly = data.fly.filter(f => inde(f.x, f.y - f.op)).length;
+    Object.assign(taelling, { koeretoejer: busser + tog, skibe, fly, stop: stoppesteder.filter(s => inde(s.x, s.y)).length,
+      skilte: steder.filter(s => inde(s.x, s.y)).length, kiggere: kiggere.size });
+    if (window.trafik) taelling.biler = trafik.biler.filter(c => { const p = trafik.sted(c); return inde(p.x, p.y); }).length;
+    if (!lagpanel.hidden) tegnLagtal();
     const n = (tal, en, flere) => `${tal} ${tal === 1 ? en : flere}`;
     const talt = [];
+    if (skjult('koeretoejer')) busser = tog = 0;
     if (data.kilder.koeretoejer === 'køreplan' && (busser || tog))
       talt.push([busser && n(busser, 'bus', 'busser'), tog && n(tog, 'tog', 'tog')].filter(Boolean).join(' og ') + ' efter køreplanen');
-    if (skibe) talt.push(n(skibe, 'skib', 'skibe'));
-    if (fly) talt.push(`${fly} fly`);
+    if (skibe && !skjult('skibe')) talt.push(n(skibe, 'skib', 'skibe'));
+    if (fly && !skjult('fly')) talt.push(`${fly} fly`);
     if (talt.length) talt[talt.length - 1] += ' i billedet';
     else talt.push(data.kilder.koeretoejer === 'køreplan' ? 'Ingen busser, skibe eller fly i billedet' : 'Ingen skibe eller fly i billedet');
     const dele = data.kilder.koeretoejer !== 'køreplan' ? [data.kilder.koeretoejer, ...talt] : talt;
@@ -219,9 +232,48 @@ window.levende = window.levende || {};
     bilknap.textContent = trafik.paa ? (n === 1 ? '1 simuleret bil' : `${n} simulerede biler`) : 'Simulerede biler: slået fra';
     bilknap.title = trafik.paa ? 'Bilerne er opdigtede og viser ikke rigtig trafik. Tryk for at skjule dem.' : 'Tryk for at vise simuleret biltrafik';
   }
-  if (bilknap) bilknap.onclick = () => {
-    trafik.paa = !trafik.paa; opdaterBiler();
+  function saetBiler(til) {
+    trafik.paa = til; opdaterBiler();
     try { localStorage.setItem('levendekort-biler', trafik.paa ? 'til' : 'fra'); } catch (e) {}
+  }
+  if (bilknap) bilknap.onclick = () => { saetBiler(!trafik.paa); if (!lagpanel.hidden) tegnLagpanel(); };
+
+  // Lagpanelet: en kontakt pr. lag med antallet i billedet.
+  const lagknap = document.getElementById('lag'), lagpanel = document.getElementById('lagpanel') || Object.assign(document.createElement('div'), { hidden: true });
+  const erTil = n => n === 'biler' ? !!(window.trafik && trafik.paa) : !skjult(n);
+  function saetLag(n, til) {
+    if (n === 'biler') { if (window.trafik) saetBiler(til); return; }
+    UDEN.delete(n); til ? SKJULT.delete(n) : SKJULT.add(n);
+    try { localStorage.setItem('levendekort-lag', JSON.stringify([...SKJULT])); } catch (e) {}
+    if (n === 'minikort') visMinikort();
+    opdaterStatus();
+  }
+  function visMinikort() { if (viser.navigator) viser.navigator.element.parentNode.style.display = skjult('minikort') ? 'none' : ''; }
+  visMinikort();
+  function tegnLagpanel() {
+    const liste = document.createElement('ul');
+    for (const [n, navn, note] of LAG) {
+      if (n === 'biler' && !window.trafik) continue;
+      if (n === 'minikort' && !viser.navigator) continue;
+      const li = document.createElement('li'), l = document.createElement('label'), boks = document.createElement('input');
+      boks.type = 'checkbox'; boks.checked = erTil(n); boks.onchange = () => saetLag(n, boks.checked);
+      const tekst = document.createElement('span'); tekst.className = 'navn'; tekst.textContent = navn;
+      if (note) { const s = document.createElement('small'); s.textContent = note; tekst.append(s); }
+      const tal = document.createElement('span'); tal.className = 'tal'; tal.dataset.lag = n;
+      l.append(boks, tekst, tal); li.append(l); liste.append(li);
+    }
+    const fod = document.createElement('p'); fod.textContent = 'Tallene er det, der er i billedet lige nu.';
+    lagpanel.replaceChildren(liste, fod);
+    tegnLagtal();
+  }
+  function tegnLagtal() {
+    for (const t of lagpanel.querySelectorAll('.tal')) {
+      const v = taelling[t.dataset.lag]; t.textContent = v === undefined || !erTil(t.dataset.lag) ? '' : String(v);
+    }
+  }
+  if (lagknap) lagknap.onclick = () => {
+    const aaben = lagpanel.hidden; lagpanel.hidden = !aaben; lagknap.setAttribute('aria-expanded', String(aaben));
+    if (aaben) { opdaterStatus(); tegnLagpanel(); }
   };
 
   // Nedbør: skrå streger for regn, prikker for sne. Mængden følger den målte nedbør, retningen vinden.
@@ -506,7 +558,7 @@ window.levende = window.levende || {};
       const synlig = p => p.x > -80 && p.y > -80 && p.x < w + 80 && p.y < h + 80;
 
       // Stoppesteder: små skilte, når der er zoomet nok ind til at skelne dem.
-      if (skala >= 0.1) {
+      if (skala >= 0.1 && !skjult('stop')) {
         for (const s of stoppesteder) {
           const p = tilSkaerm(s.x, s.y); if (!synlig(p)) continue;
           const aktiv = valgtStop && valgtStop.id === s.id, r = aktiv ? 9 : 6;
@@ -559,7 +611,7 @@ window.levende = window.levende || {};
           } });
         }
       }
-      if (UDEN.has('koeretoejer')) ting.length = 0;
+      if (skjult('koeretoejer')) ting.length = 0;
       ting.sort((a, b) => a.y - b.y);
       // Busser, tog og biler hører til på jorden: de tegnes på laget, alt uden for kortets kant skæres væk, og det,
       // der står bag et hus, viskes ud.
@@ -594,13 +646,13 @@ window.levende = window.levende || {};
       }
 
       if (data) {
-        for (const s of data.skibe) {
+        if (!skjult('skibe')) for (const s of data.skibe) {
           const dt = Math.min(nu - s.t, 120), p = tilSkaerm(s.x + s.vx * dt, s.y + s.vy * dt);
           const laengde = Math.max(meter(s.laengde || 20), 16);
           skrog(p, (s.retning - 90) * Math.PI / 180, laengde, Math.max(laengde * .28, 6));
           tegnede.push({ p, r: Math.max(laengde / 2, 12), noegle: 'skib:' + s.id, tekst: s.navn || 'Skib', note: `${s.fart} knob`, prioritet: 0 });
         }
-        for (const f of data.fly) {
+        if (!skjult('fly')) for (const f of data.fly) {
           const dt = Math.min(nu - f.t, 30), x = f.x + f.vx * dt, y = f.y + f.vy * dt;
           const v = Math.atan2(f.vy, f.vx), str = Math.max(meter(38), 22);
           flyver(tilSkaerm(x, y), v, str, .22, '#000');                 // skygge på jorden
@@ -609,7 +661,7 @@ window.levende = window.levende || {};
         }
       }
       tegnKiggere(skala, synlig);
-      if (!UDEN.has('skilte')) tegnSteder(skala, synlig);
+      if (!skjult('skilte')) tegnSteder(skala, synlig);
     }
     if (markering && performance.now() < markering.til && viser.world.getItemCount()) {   // pulserende ring om et søgt sted
       const p = tilSkaerm(markering.x, markering.y), f = (performance.now() % 1200) / 1200;
@@ -617,7 +669,7 @@ window.levende = window.levende || {};
       ctx.beginPath(); ctx.ellipse(p.x, p.y, 12 + f * 30, (12 + f * 30) * sinE, 0, 0, 7); ctx.stroke();
       ctx.beginPath(); ctx.arc(p.x, p.y, 6, 0, 7); ctx.fillStyle = '#ffd23f'; ctx.fill(); ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke(); ctx.restore();
     }
-    if (!UDEN.has('regn')) nedboer(w, h);
+    if (!skjult('regn')) nedboer(w, h);
     if (foelg) {
       if (foelgTil) viser.viewport.panTo(viser.viewport.imageToViewportCoordinates(foelgTil.x, foelgTil.y), true);
       else if (valgtTur && data) saetFoelg(false);     // bussen har forladt kortet

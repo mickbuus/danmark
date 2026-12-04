@@ -25,8 +25,9 @@ a { color: inherit; }
 .skilt .soeg li.tom { color: var(--daempet); cursor: default; }
 .skilt .knapper { display: flex; flex-wrap: wrap; gap: 6px; }
 .skilt .kontakt.stempel::before { border-radius: 3px; background: #ffd23f; }
-.skilt .kontakt.del::before { display: none; }
-.skilt .kontakt.del { padding-left: 10px; }
+.skilt .kontakt.del::before, .skilt .kontakt.lag::before { display: none; }
+.skilt .kontakt.del, .skilt .kontakt.lag { padding-left: 10px; }
+.skilt .kontakt.lag[aria-expanded="true"] { background: var(--blaek); color: #fff; }
 .skilt .kontakt { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 3px 10px 3px 6px; border: 1.5px solid var(--blaek);
   border-radius: 999px; background: none; font: inherit; font-size: 12.5px; color: var(--blaek); cursor: pointer; }
 .skilt .kontakt::before { content: ""; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid var(--blaek); }
@@ -178,3 +179,13 @@ body[data-by] .skilt { width: min(330px, calc(100vw - 32px)); }
   margin: 16px !important; }
 .navigator .displayregion { border-width: 2px !important; border-radius: 2px; box-shadow: 0 0 0 9999px rgb(0 0 0 / .12); }
 @media (max-width: 640px) { .navigator { margin: 0 0 30px 10px !important; } }
+
+/* Lagpanelet */
+.lagpanel { margin-top: 10px; border-top: 1px solid #ddd6c8; padding-top: 6px; }
+.lagpanel ul { list-style: none; margin: 0; padding: 0; }
+.lagpanel label { display: flex; align-items: center; gap: 9px; padding: 5px 2px; cursor: pointer; font-size: 14px; }
+.lagpanel input { width: 17px; height: 17px; margin: 0; accent-color: var(--blaek); flex: none; }
+.lagpanel .navn { flex: 1; min-width: 0; }
+.lagpanel small { display: block; font-size: 11.5px; color: var(--daempet); }
+.lagpanel .tal { font-variant-numeric: tabular-nums; color: var(--daempet); font-size: 13px; }
+.lagpanel p { margin: 4px 2px 0; font-size: 11.5px; color: var(--daempet); }

@@ -33,6 +33,7 @@ ture = {}                      # by -> liste af ture (fra køreplanen)
 stoppesteder = {}              # by -> {stop-id: {navn, sted, x, y, afgange: [(afgang, tur-nr), ...]}} for stop på kortet
 plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
+fly_pause = {}                 # by -> spørg ikke adsb.lol før dette tidspunkt (efter en fejl)
 skibe = {}                     # mmsi -> dict
 sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
 vejr = {}                      # by -> {temp, nedboer, sne, snedybde, skyer, vind, vindretning, kode, t}
@@ -139,7 +140,10 @@ async def hent_fly(app, by):
                                       timeout=aiohttp.ClientTimeout(total=10)) as r:
             r.raise_for_status(); data = await r.json(content_type=None)
     except Exception as fejl:
-        log.warning('fly: %s', fejl); return
+        # Prøv ikke igen før om et minut (ved 429 "Too Many Requests" om fem); ellers spørges der hvert andet sekund.
+        vent = 300 if getattr(fejl, 'status', 0) == 429 else 60
+        log.warning('fly: %s (prøver igen om %d s)', fejl, vent)
+        fly_pause[by] = time.time() + vent; return
     nu, ud = time.time(), []
     for a in data.get('ac') or []:
         if a.get('lat') is None or a.get('t') == 'TWR' or a.get('seen_pos', 99) > 30: continue
@@ -161,7 +165,8 @@ async def fly_loekke(app):
     while True:
         nu = time.time()
         for by in kort:    # spørg kun, mens nogen kigger på kortet
-            if nu - sidst_spurgt.get(by, 0) < 45 and nu - fly.get(by, (0,))[0] >= 9: await hent_fly(app, by)
+            if nu - sidst_spurgt.get(by, 0) < 45 and nu - fly.get(by, (0,))[0] >= 9 and nu >= fly_pause.get(by, 0):
+                await hent_fly(app, by)
         await asyncio.sleep(2)
 
 

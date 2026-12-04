@@ -345,7 +345,9 @@ Fra smallsf.com (gennemgået 4/12, prioriteret; 1 og 2 er i gang):
 1. Hele Aalborg ud med det samme: rå skråfotos, hvor der endnu ikke er tegnet (`mosaik.py --fyld-raa`), og tegningen
    lægges på efterhånden. Evt. skyer, der toner ind ved kortets kant og ved indlæsning.
 2. ~~Afgangstavle / TV-tilstand med QR~~ (færdig 4/12; klik på stop og bus fandtes allerede).
-3. ~~Statuslinje: tæller busser, tog, skibe og fly i billedet~~ (færdig 4/12). Lagpanel med kontakter mangler.
+3. ~~Statuslinje og lagpanel~~ (færdig 4/12): statuslinjen tæller det, der er i billedet; knappen "Lag" slår busser og tog,
+   skibe, fly, simulerede biler, stoppesteder, seværdigheder, andre besøgende, regn og minikort til og fra (huskes i
+   browseren, `levendekort-lag`) og viser antallet i billedet.
 4. ~~Minikort~~ (færdig 4/12: OpenSeadragons navigator, øverst til højre, nederst til venstre på telefoner; `?uden=minikort`).
 5. Fly- og skibspaneler med type, højde/fart, alder på data, links (FlightAware, VesselFinder); fly i størrelse
    efter type med skygge; skibe efter type med kølvand.
