@@ -253,13 +253,15 @@ class VandStroem:
     uden kant."""
 
     def __init__(self, ud):
-        self.ud, self.buf, self.start, self.faerdig = ud, None, 0, 0
+        self.ud, self.buf, self.tbuf, self.start, self.faerdig = ud, None, None, 0, 0
         self.aktiv = V.poly is not None and args.kilde == 'tegnet'
         self.maske = np.zeros((by.hoejde // 4, by.bredde // 4), np.uint8) if self.aktiv else None
 
-    def baand(self, y0, rk):
+    def baand(self, y0, rk, tilladt):
+        """tilladt: hvor der må lægges vand (tegnet land og rene vandceller ved siden af det, se vand_tilladt)."""
         if not self.aktiv: self.ud.baand(y0, rk); return
         self.buf = rk.copy() if self.buf is None else np.concatenate([self.buf, rk])
+        self.tbuf = tilladt.copy() if self.tbuf is None else np.concatenate([self.tbuf, tilladt])
         if y0 + len(rk) - MARGEN > self.faerdig: self._behandl(y0 + len(rk) - MARGEN)
 
     def _behandl(self, til):
@@ -267,8 +269,10 @@ class VandStroem:
         v0 = max(self.faerdig - MARGEN, self.start)          # vinduets første række (med margen foroven)
         vindue = self.buf[v0 - self.start:]
         maske = vand_vindue(vindue, v0)
+        maske[~self.tbuf[v0 - self.start:]] = 0               # intet vand, hvor landet omkring ikke er tegnet endnu
         a, z = self.faerdig - v0, til - v0                    # de rækker i vinduet, der gøres færdige nu
         a8 = cv2.GaussianBlur(maske, (0, 0), 1.2)[a:z]
+        a8[~self.tbuf[v0 - self.start:][a:z]] = 0
         rk = vindue[a:z].copy()
         for x in range(0, by.bredde, 8192):
             al = (a8[:, x:x + 8192].astype(np.float32) / 255)[..., None]
@@ -278,7 +282,7 @@ class VandStroem:
         self.ud.baand(self.faerdig, rk)
         self.faerdig = til
         behold = max(self.faerdig - MARGEN, self.start)       # rækker over margenen smides ud
-        self.buf = self.buf[behold - self.start:]; self.start = behold
+        self.buf = self.buf[behold - self.start:]; self.tbuf = self.tbuf[behold - self.start:]; self.start = behold
 
     def slut(self):
         if self.aktiv and self.faerdig < by.hoejde: self._behandl(by.hoejde)
@@ -295,7 +299,27 @@ uden_vand = np.zeros((by.hoejde, by.bredde, 3), np.uint8) if args.uden_vand_png 
 lag = np.zeros((C, by.bredde, 3), np.uint8)         # lærredet: én celle højt, fuld bredde
 lagt = np.zeros((C, by.bredde), bool)               # her ligger der noget
 godt = np.zeros((C, by.bredde), bool)               # ... og det er rigtigt indhold, ikke udfyldning
+
+
+def vand_tilladt():
+    """Celler, hvor der må lægges vand, selv om de ikke er tegnet: rene vandceller (sprunget over af tegningen, listet
+    i out/<by>/vandceller.txt), der har en tegnet celle højst 2 celler væk. Så bliver fjorden mellem tegnede bredder
+    vand, mens fjord og søer ude i det, der endnu ikke er tegnet, ikke står alene i det sorte. Det tegnede land (og
+    indlagte kort) må altid have vand."""
+    fil = by.ud / 'vandceller.txt'
+    if not fil.exists(): return set()
+    vandceller = {tuple(map(int, c.split('_'))) for c in fil.read_text().split()}
+    tegnet = {(k, r) for k, r in by.celler() if by.fil(by.ud / args.kilde, k, r).exists()}
+    for navn, ind, x0, iy0 in indlaeg:      # celler under et indlagt kort tæller som tegnede
+        h, w = ind.shape[:2]
+        tegnet |= {(k, r) for k, r in by.celler() if k * S < x0 + w and k * S + C > x0 and r * S < iy0 + h and r * S + C > iy0}
+    return {(k, r) for k, r in vandceller
+            if any((k + dk, r + dr) in tegnet for dk in range(-2, 3) for dr in range(-2, 3))}
+
+
 S = by.skridt
+VAND_OK = vand_tilladt()
+if VAND_OK: print(f'vand også i {len(VAND_OK)} rene vandceller ved siden af det tegnede')
 antal = 0
 for r in range(by.raek):
     for k in range(by.kol):
@@ -306,7 +330,11 @@ for r in range(by.raek):
     baand, baand_lagt = lag[:n].copy(), lagt[:n].copy()
     laeg_ind(baand, baand_lagt, y0)
     if uden_vand is not None: uden_vand[y0:y0 + n] = baand
-    stroem.baand(y0, baand)
+    tilladt = baand_lagt.copy()
+    for k, rr in VAND_OK:
+        a, b = max(rr * S, y0), min(rr * S + C, y0 + n)
+        if b > a: tilladt[a - y0:b - y0, k * S:k * S + C] = True
+    stroem.baand(y0, baand, tilladt)
     # rul lærredet: de nederste O rækker overlapper den næste række celler
     lag[:O] = lag[S:S + O]; lag[O:] = 0
     lagt[:O] = lagt[S:S + O]; lagt[O:] = False
