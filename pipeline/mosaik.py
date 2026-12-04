@@ -22,6 +22,8 @@ from pathlib import Path
 RET_FIL = Path(_ret.__file__)
 
 ap = argumenter(__doc__); ap.add_argument('--kilde', default='tegnet')
+ap.add_argument('--fyld-raa', action='store_true',
+                help='brug det rå skråfoto, hvor en celle endnu ikke er tegnet (så kortet kan udgives, mens det tegnes)')
 ap.add_argument('--kort-png', action='store_true', help='gem også hele kortet som out/<by>/kort.png (kun små kort)')
 ap.add_argument('--uden-vand-png', action='store_true', help='gem kortet uden vand som kort-uden-vand.png (kun små kort)')
 args = ap.parse_args(); by = By(args.by)
@@ -150,9 +152,13 @@ rettet = by.ud / 'rettet'; rettet.mkdir(exist_ok=True)
 
 
 def hent_celle(k, r):
-    """Den tegnede celle, rettet på plads efter sit rå foto (gemmes, så det kun regnes én gang)."""
+    """Den tegnede celle, rettet på plads efter sit rå foto (gemmes, så det kun regnes én gang).
+    Med --fyld-raa: det rå foto, hvis cellen ikke er tegnet endnu (sorte huller uden foto regnes ikke som indhold)."""
     f, g, raa = by.fil(by.ud / args.kilde, k, r), by.fil(rettet, k, r), by.fil(by.raa, k, r)
     if args.kilde != 'tegnet': return cv2.imread(str(f)), np.ones((C, C), bool)
+    if not f.exists():
+        foto = cv2.imread(str(raa))
+        return foto, foto.max(2) > 8
     if not (g.exists() and g.stat().st_mtime >= max(f.stat().st_mtime, RET_FIL.stat().st_mtime)):
         x, y = by.hjoerne(k, r)
         er_vand = V.andel(x, y) > .5
@@ -296,10 +302,12 @@ lag = np.zeros((C, by.bredde, 3), np.uint8)         # lærredet: én celle højt
 lagt = np.zeros((C, by.bredde), bool)               # her ligger der noget
 godt = np.zeros((C, by.bredde), bool)               # ... og det er rigtigt indhold, ikke udfyldning
 S = by.skridt
-antal = 0
+antal = antal_raa = 0
 for r in range(by.raek):
     for k in range(by.kol):
-        if not by.fil(by.ud / args.kilde, k, r).exists(): continue
+        if not by.fil(by.ud / args.kilde, k, r).exists():
+            if not (args.fyld_raa and args.kilde == 'tegnet' and by.fil(by.raa, k, r).exists()): continue
+            antal_raa += 1
         laeg_celle(lag, lagt, godt, k * S, k, r); antal += 1
     y0 = r * S
     n = C if r == by.raek - 1 else S                  # de rækker, der nu er færdige (ved den sidste række: det hele)
@@ -316,4 +324,5 @@ for r in range(by.raek):
 meta = stroem.slut()
 if skel is not None and skel.any(): cv2.imwrite(str(by.ud / 'skel-kvart.png'), skel)
 if uden_vand is not None: cv2.imwrite(str(by.ud / 'kort-uden-vand.png'), uden_vand)
+if antal_raa: print(f'heraf {antal_raa} rå skråfotos, hvor der endnu ikke er tegnet')
 print(f'{antal} celler -> {by.ud / "kort-fliser"} ({meta["bredde"]} x {meta["hoejde"]} beskåret, udgave {meta["udgave"]})')
