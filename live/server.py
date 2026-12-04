@@ -35,6 +35,12 @@ plan = {'dag': None, 'status': 'indlæser køreplan'}
 fly = {}                       # by -> (tidspunkt, liste)
 fly_pause = {}                 # by eller kilde -> spørg ikke før dette tidspunkt (efter en fejl)
 fly_kilde = {}                 # by -> den kilde, flyene sidst kom fra
+# Lufthavne på kortene: (navn, ICAO, længde, bredde). Punktet på kortet viser de fly, der er ved lufthavnen lige nu
+# (ADS-B), ikke en tidsplan: afgange og ankomster kræver tilladelse fra lufthavnen.
+LUFTHAVNE = {'aalborg': ('Aalborg Lufthavn', 'EKYT', 9.871324, 57.086669)}   # terminalen (OSM)
+LUFTHAVN_RADIUS = 15000        # meter fra lufthavnen
+LUFTHAVN_LOFT = 2000           # meter over havet: højere oppe er flyet bare på vej forbi
+lufthavn_fly = {}              # by -> liste af fly ved lufthavnen
 skibe = {}                     # mmsi -> dict
 sidst_spurgt = {}              # by -> tidspunkt for seneste forespørgsel
 vejr = {}                      # by -> {temp, nedboer, sne, snedybde, skyer, vind, vindretning, kode, t}
@@ -167,6 +173,30 @@ async def hent_fly(app, by):
                    'x': round(x), 'y': round(y), 'op': round(op), 'vx': round(vx, 2), 'vy': round(vy, 2),
                    'hoejde': round(hoejde_m), 'fart': round(fart * 3.6), 't': round(nu - a.get('seen_pos', 0), 1)})
     fly[by] = (nu, ud)
+    if by in LUFTHAVNE: lufthavn_fly[by] = ved_lufthavn(LUFTHAVNE[by], data.get('ac') or data.get('aircraft') or [])
+
+
+def ved_lufthavn(lh, alle):
+    """De fly, der står på jorden, lander, letter eller flyver lavt nær lufthavnen, nærmeste først."""
+    _, _, lon0, lat0 = lh
+    ud = []
+    for a in alle:
+        if a.get('lat') is None or a.get('t') == 'TWR' or a.get('seen_pos', 99) > 60: continue
+        dx = (a['lon'] - lon0) * 111320 * math.cos(math.radians(lat0)); dy = (a['lat'] - lat0) * 110540
+        afstand = math.hypot(dx, dy)
+        alt = a.get('alt_geom', a.get('alt_baro'))
+        paa_jorden = alt == 'ground' or (alt is not None and float(alt) * FOD < 60 and float(a.get('gs') or 0) < 60)
+        hoejde_m = 0 if paa_jorden or alt is None else max(float(alt) * FOD, 0)
+        if afstand > LUFTHAVN_RADIUS or hoejde_m > LUFTHAVN_LOFT: continue
+        stig = a.get('baro_rate', a.get('geom_rate'))     # fod i minuttet
+        if paa_jorden: status = 'på jorden'
+        elif stig is not None and stig < -250: status = 'lander' if afstand < 12000 else 'på vej ned'
+        elif stig is not None and stig > 250: status = 'letter' if afstand < 8000 else 'stiger'
+        else: status = 'lavt over området'
+        ud.append({'id': a['hex'], 'navn': (a.get('flight') or '').strip(), 'reg': a.get('r', ''), 'model': a.get('t', ''),
+                   'beskrivelse': a.get('desc', ''), 'status': status, 'afstand': round(afstand / 100) / 10,
+                   'hoejde': round(hoejde_m), 'fart': round(float(a.get('gs') or 0) * KNOB * 3.6)})
+    return sorted(ud, key=lambda f: f['afstand'])
 
 
 async def fly_loekke(app):
@@ -278,6 +308,14 @@ def andre_kiggere(by, selv, nu):
     return [{'id': i[:6], 'x': v[0], 'y': v[1], 'z': v[2]} for i, v in kiggere.get(by, {}).items() if i != selv and nu - v[3] <= KIG_LEVETID]
 
 
+def lufthavn(by, nu):
+    if by not in LUFTHAVNE: return None
+    navn, kode, lon, lat = LUFTHAVNE[by]; k = kort[by]; x, y = k.px(lon, lat)
+    if not k.indenfor(x, y): return None
+    friske = nu - fly.get(by, (0,))[0] < 60
+    return {'navn': navn, 'kode': kode, 'x': round(x), 'y': round(y), 'fly': lufthavn_fly.get(by, []) if friske else [], 'data': friske}
+
+
 # ---------- HTTP ----------
 async def live(request):
     by = request.match_info['by']
@@ -285,7 +323,7 @@ async def live(request):
     nu = time.time(); sidst_spurgt[by] = nu
     selv = husk_kig(by, request.query.get('kig', ''), nu, kort[by]) if 'kig' in request.query else None
     svar = {'nu': round(nu, 2), 'koeretoejer': koeretoejer(by, nu), 'kiggere': andre_kiggere(by, selv, nu), 'fly': fly.get(by, (0, []))[1] if nu - fly.get(by, (0,))[0] < 40 else [],
-            'skibe': skibe_i(by, nu),
+            'skibe': skibe_i(by, nu), 'lufthavn': lufthavn(by, nu),
             'vejr': {n: v for n, v in vejr[by].items() if n != 't'} if by in vejr and nu - vejr[by]['t'] < 3600 else None,
             'kilder': {'koeretoejer': 'køreplan' if plan['status'] == 'ok' else plan['status'], 'fly': fly_kilde.get(by, 'adsb.lol'),
                        'skibe': 'aisstream.io' if AIS_NOEGLE else 'slået fra', 'vejr': 'open-meteo.com'}}

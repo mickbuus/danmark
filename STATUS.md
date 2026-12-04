@@ -52,6 +52,11 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
   kortet og teksten "efter køreplanen". Uden `stop` vælger man stoppested; stop med samme navn slås sammen
   (`/live/<by>/stop/<id>,<id>?antal=30`). Stoppanelet på kortet har linket "Vis som afgangstavle", og
   `#stop=<id>` åbner kortet ved stoppestedet. QR: qrcode-generator 1.4.4 (MIT) i `web/lib/qrcode.js`.
+- **Lufthavnen** (5/12): et ✈-skilt ved terminalen i Aalborg Lufthavn (`LUFTHAVNE` i `live/server.py`). Det viser
+  de fly, der er inden for 15 km og under 2.000 m lige nu (ADS-B), som "på jorden", "lander", "letter" osv., med et
+  rødt tal for antallet. Ingen tidsplan: aal.dk har afgange og ankomster i et internt JSON-feed
+  (`aal.dk/json/afgange`, `/json/ankomster`), men vilkårene kræver skriftlig tilladelse. Næste skridt: spørg lufthavnen.
+- Fly kommer fra adsb.lol og, når den afviser (429), fra adsb.fi (5/12; en kilde, der fejler, hviler i 1-5 min).
 - Forsiden er et Danmarkskort, hvor tegnede byer lyser op med deres præcise omfang (`pipeline/danmark.py`).
 - Rettet 30/11: AIS-fart 102,3 knob (betyder "ukendt") fik skibe til at sejle hurtigt mod nord.
 

@@ -134,7 +134,7 @@ window.levende = window.levende || {};
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
   const stopKlar = hentStop(); setInterval(hentStop, 30 * 60 * 1000);
   // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
-  let steder = [], valgtSted = null, markering = null;
+  let steder = [], valgtSted = null, valgtLufthavn = false, markering = null;
   const stederKlar = fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; return steder; }).catch(() => []);
   const SYMBOL = { 'Kirke': '✝', 'Slot': '♜', 'Museum': 'M', 'Rådhus': '⌂', 'Historisk bygning': '⌂', 'Udsigt': '◎', 'Ruin': '▲', 'Bro': '⌒', 'Park': '♣' };
 
@@ -184,6 +184,7 @@ window.levende = window.levende || {};
       forskydning = d.nu - Date.now() / 1000;   // serverens ur i forhold til browserens
       data = d;
       opdaterKiggere(d.kiggere || []);
+      if (valgtLufthavn && panel && !panel.hidden) visLufthavn();
       if (!stoppesteder.length) hentStop();
     } catch (e) { data = null; }
     opdaterStatus();
@@ -507,6 +508,51 @@ window.levende = window.levende || {};
   }
 
   // Et skilt pr. seværdighed: en streg fra stedet på jorden op til skiltet på taget, et symbol og (tæt på) navnet.
+  // Lufthavnen: et skilt, der viser de fly, der er ved lufthavnen lige nu (ADS-B).
+  function tegnLufthavn(l, skala, synlig) {
+    const p = tilSkaerm(l.x, l.y); if (!synlig(p)) return;
+    const r = skala >= .3 ? 15 : 12, n = l.fly.length;
+    ctx.save();
+    ctx.beginPath(); ctx.arc(p.x + 1, p.y + 2, r, 0, 7); ctx.fillStyle = 'rgb(0 0 0 / .22)'; ctx.fill();
+    ctx.beginPath(); ctx.arc(p.x, p.y, r, 0, 7); ctx.fillStyle = valgtLufthavn ? '#ffd23f' : '#f6f3ec'; ctx.fill();
+    ctx.lineWidth = 2; ctx.strokeStyle = BLAEK; ctx.stroke();
+    ctx.fillStyle = BLAEK; ctx.font = `700 ${Math.round(r * 1.15)}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText('✈', p.x, p.y + 1);
+    if (n) {   // antal fly ved lufthavnen
+      const bx = p.x + r * .8, by = p.y - r * .8;
+      ctx.beginPath(); ctx.arc(bx, by, 8, 0, 7); ctx.fillStyle = '#c8102e'; ctx.fill(); ctx.lineWidth = 1.5; ctx.strokeStyle = '#fff'; ctx.stroke();
+      ctx.fillStyle = '#fff'; ctx.font = '700 10.5px system-ui, sans-serif'; ctx.fillText(String(n), bx, by + .5);
+    }
+    if (skala >= .12) {
+      ctx.font = '600 12.5px system-ui, sans-serif'; ctx.textAlign = 'left'; ctx.lineJoin = 'round';
+      ctx.lineWidth = 3.5; ctx.strokeStyle = 'rgb(246 243 236 / .95)'; ctx.strokeText(l.navn, p.x + r + 6, p.y + 1);
+      ctx.fillStyle = BLAEK; ctx.fillText(l.navn, p.x + r + 6, p.y + 1);
+    }
+    ctx.restore();
+    tegnede.push({ p, r: r + 3, lufthavn: true, prioritet: 0 });
+  }
+  function visLufthavn() {
+    const l = data && data.lufthavn; if (!panel || !l) return;
+    valgtTur = null; valgtStop = null; valgtSted = null; valgtLufthavn = true;
+    const titel = el('div', '', 'stopnavn'); titel.append(el('strong', l.navn), el('span', 'Fly ved lufthavnen lige nu'));
+    const liste = el('ol', '', 'lufthavnsfly');
+    for (const f of l.fly) {
+      const li = el('li'), navn = el('div', '', 'flynavn');
+      navn.append(el('strong', f.navn || f.reg || 'Ukendt fly'), el('span', [f.model, f.reg && f.navn ? f.reg : ''].filter(Boolean).join(' · ')));
+      const tal = f.status === 'på jorden' ? `${f.afstand} km væk` : `${f.hoejde} m · ${f.fart} km/t · ${f.afstand} km væk`;
+      li.append(navn, el('span', f.status, 'flystatus status-' + f.status.replace(/ /g, '-')), el('small', tal));
+      liste.append(li);
+    }
+    if (!l.fly.length) liste.append(el('li', l.data ? 'Ingen fly på jorden eller i lav højde ved lufthavnen lige nu.' : 'Flydata er ikke tilgængelige lige nu.', 'tom'));
+    const note = el('p', `Fly inden for 15 km og under 2.000 m, fra ADS-B (${data.kilder.fly}). Ikke en tidsplan. `, 'note');
+    const link = el('a', 'Afgange og ankomster på aal.dk'); link.href = 'https://aal.dk/'; link.target = '_blank'; link.rel = 'noopener';
+    note.append(link);
+    panel.replaceChildren(hoved(titel), liste, note);
+    panel.setAttribute('aria-label', `Fly ved ${l.navn}`);
+    panel.dataset.visning = 'lufthavn'; if (levende.naarLuk) levende.naarLuk();
+    panel.hidden = false;
+  }
+
   function tegnSteder(skala, synlig) {
     const r = skala >= .3 ? 13 : 10;
     for (const s of steder) {
@@ -661,6 +707,7 @@ window.levende = window.levende || {};
         }
       }
       tegnKiggere(skala, synlig);
+      if (data && data.lufthavn && !skjult('skilte')) tegnLufthavn(data.lufthavn, skala, synlig);
       if (!skjult('skilte')) tegnSteder(skala, synlig);
     }
     if (markering && performance.now() < markering.til && viser.world.getItemCount()) {   // pulserende ring om et søgt sted
@@ -689,12 +736,12 @@ window.levende = window.levende || {};
     const luk = el('button', '×'); luk.type = 'button'; luk.setAttribute('aria-label', 'Luk'); luk.onclick = lukPanel; h.append(luk);
     return h;
   }
-  function lukPanel() { valgtTur = null; valgtStop = null; valgtSted = null; foelg = false; if (panel) panel.hidden = true; if (levende.naarLuk) levende.naarLuk(); }
+  function lukPanel() { valgtTur = null; valgtStop = null; valgtSted = null; valgtLufthavn = false; foelg = false; if (panel) panel.hidden = true; if (levende.naarLuk) levende.naarLuk(); }
 
   // Panelet for en seværdighed: billede med fotograf og licens, navn, type, Wikipedias indledning og et link.
   function visSted(s) {
     if (!panel) return;
-    valgtTur = null; valgtStop = null; valgtSted = s;
+    valgtTur = null; valgtStop = null; valgtSted = s; valgtLufthavn = false;
     const indhold = [];
     if (s.billede) {
       const fig = el('figure', '', 'stedbillede'), img = new Image();
@@ -727,7 +774,7 @@ window.levende = window.levende || {};
     try {
       const r = await fetch(`/live/${by}/tur/${encodeURIComponent(id)}`);
       if (!r.ok) throw new Error(r.status);
-      valgtTur = await r.json(); valgtStop = null; foelg = false; tegnTurpanel(true);
+      valgtTur = await r.json(); valgtStop = null; valgtLufthavn = false; foelg = false; tegnTurpanel(true);
     } catch (e) { lukPanel(); }
   }
 
@@ -759,7 +806,7 @@ window.levende = window.levende || {};
     try {
       const r = await fetch(`/live/${by}/stop/${encodeURIComponent(s.id)}`, { cache: 'no-store' });
       if (!r.ok) throw new Error(r.status);
-      valgtStop = await r.json(); valgtTur = null; tegnStoppanel();
+      valgtStop = await r.json(); valgtTur = null; valgtLufthavn = false; tegnStoppanel();
     } catch (e) { lukPanel(); }
   }
 
@@ -805,6 +852,7 @@ window.levende = window.levende || {};
     if (hit.t.tur) return visTur(hit.t.tur);
     if (hit.t.stop) return visStop(hit.t.stop);
     if (hit.t.sted) return visSted(hit.t.sted);
+    if (hit.t.lufthavn) return visLufthavn();
     if (hit.t.kig) {   // hop hen, hvor den anden kigger
       const k = hit.t.kig;
       viser.viewport.zoomTo(viser.viewport.imageToViewportZoom(k.z));

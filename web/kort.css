@@ -189,3 +189,14 @@ body[data-by] .skilt { width: min(330px, calc(100vw - 32px)); }
 .lagpanel small { display: block; font-size: 11.5px; color: var(--daempet); }
 .lagpanel .tal { font-variant-numeric: tabular-nums; color: var(--daempet); font-size: 13px; }
 .lagpanel p { margin: 4px 2px 0; font-size: 11.5px; color: var(--daempet); }
+
+/* Lufthavnens panel */
+.plan .lufthavnsfly { list-style: none; margin: 0; padding: 4px 0; overflow-y: auto; }
+.plan .lufthavnsfly li { display: grid; grid-template-columns: 1fr auto; gap: 1px 10px; padding: 7px 12px; border-bottom: 1px solid #eee7da; }
+.plan .lufthavnsfly li.tom { display: block; color: var(--daempet); }
+.plan .lufthavnsfly .flynavn strong { display: block; font-variant-numeric: tabular-nums; }
+.plan .lufthavnsfly .flynavn span { font-size: 12px; color: var(--daempet); }
+.plan .lufthavnsfly small { grid-column: 1 / -1; font-size: 12px; color: var(--daempet); }
+.plan .flystatus { align-self: start; padding: 1px 8px; border-radius: 9px; font-size: 12px; font-weight: 600; background: #e9e3d6; }
+.plan .status-lander, .plan .status-på-vej-ned { background: #ffd23f; }
+.plan .status-letter { background: #bfe3ef; }
