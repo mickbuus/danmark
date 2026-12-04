@@ -38,6 +38,11 @@ Overdragelse fra en sky-session til en session på serveren. Opdatér filen, nå
 - **Webapp** (30/11): manifest, ikoner og service worker (`web/sw.js`), fliserne gemmes på enheden. Køretøjerne
   tegnes med WebGL (`web/gl.js`); kortet med OpenSeadragons canvas-tegner, fordi dens WebGL-tegner hakkede på
   telefoner (60 mod 6-8 fps målt af brugeren). Afprøvning: `?fps`, `?uden=biler,koeretoejer,skilte,lys,regn,live`.
+- **Afgangstavle** (4/12, `web/tv/`): `levendekort.dk/tv/?by=aalborg&stop=<id>[,<id>]` viser de næste afgange på
+  fuld skærm til en skærm eller en gammel iPad (skrevet uden nyere sprogtræk), med ur, QR-kode til stoppestedet på
+  kortet og teksten "efter køreplanen". Uden `stop` vælger man stoppested; stop med samme navn slås sammen
+  (`/live/<by>/stop/<id>,<id>?antal=30`). Stoppanelet på kortet har linket "Vis som afgangstavle", og
+  `#stop=<id>` åbner kortet ved stoppestedet. QR: qrcode-generator 1.4.4 (MIT) i `web/lib/qrcode.js`.
 - Forsiden er et Danmarkskort, hvor tegnede byer lyser op med deres præcise omfang (`pipeline/danmark.py`).
 - Rettet 30/11: AIS-fart 102,3 knob (betyder "ukendt") fik skibe til at sejle hurtigt mod nord.
 
@@ -381,6 +386,21 @@ Fundet ved en gennemgang af hele kortet mod de rå fotos:
      Hovedbiblioteket). Kalenderen på aalborg.dk bruger et internt, udokumenteret API (`/api/citi/events`); brug
      det ikke uden aftale.
    - Næste skridt: bed Aalborg Kommune om kalenderen som åbent feed og om belægningen i de kommunale p-huse.
+
+Fra smallsf.com (gennemgået 4/12, prioriteret; 1 og 2 er i gang):
+1. Hele Aalborg ud med det samme: rå skråfotos, hvor der endnu ikke er tegnet (`mosaik.py --fyld-raa`), og tegningen
+   lægges på efterhånden. Evt. skyer, der toner ind ved kortets kant og ved indlæsning.
+2. ~~Afgangstavle / TV-tilstand med QR~~ (færdig 4/12; klik på stop og bus fandtes allerede).
+3. Statuslinje (tid, vejr, "N busser · N skibe · N fly i billedet") og lagpanel med kontakter og antal.
+4. Minikort med visningens firkant (vigtigt på hele Aalborg).
+5. Fly- og skibspaneler med type, højde/fart, alder på data, links (FlightAware, VesselFinder); fly i størrelse
+   efter type med skygge; skibe efter type med kølvand.
+6. Trafiklys fra OSM (`highway=traffic_signals`) i simulationen; taxaer, varevogne og lastbiler.
+7. Følg en simuleret bil til et valgt mål.
+8. Gadelys om natten som glød langs vejene; gyldent lys ved solnedgang.
+9. Klik på bygninger med BBR (byggeår, anvendelse, etager) via Datafordeleren, hvor vi allerede har en nøgle.
+10. Planlagte byggerier fra plandata.dk (lokalplaner).
+Mindre: "Sådan er det lavet"-side med før/efter-skyder, påskeæg, egne lister med steder. Fravalgt: lyd, tåge.
 
 Idéer fra 30/11 (ikke besluttet):
 - **Spil:** login og XP (stempelkort og "hvem kigger hvor" er lavet) (GPS tjekkes én gang på telefonen, gemmes ikke), opgaver og

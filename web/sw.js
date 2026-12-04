@@ -4,7 +4,7 @@
 // - Sider, scripts, stilark og kortdata: fra serveren først, så nye udgaver slår igennem med det samme; lageret
 //   bruges kun, når der ikke er net.
 // - Live-data (/live/) og alt fra andre domæner: røres ikke.
-const UDGAVE = 'levendekort-2';
+const UDGAVE = 'levendekort-3';
 const FLISER = 'levendekort-fliser';
 const MAKS_FLISER = 3000;   // ca. 60-100 MB
 const SKAL = ['/', '/index.html', '/kort.css', '/forside.js', '/danmark.json', '/kort.js', '/live.js', '/trafik.js', '/gl.js', '/udforsk.js',

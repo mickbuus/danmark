@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="da">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Afgangstavle · Levende kort</title>
+<meta name="description" content="De næste afgange fra et stoppested på fuld skærm, til en skærm eller en gammel tablet.">
+<meta name="theme-color" content="#0f1d24">
+<link rel="icon" href="/favicon.png" type="image/png">
+<link rel="apple-touch-icon" href="/ikoner/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<style>
+  :root { --bund: #0f1d24; --flade: #16282f; --linje: #24404a; --tekst: #f3ecdc; --svag: #9fb2b5; --gul: #ffd23f; --roed: #c8102e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: var(--bund); color: var(--tekst);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { display: flex; flex-direction: column; font-size: clamp(16px, 2.6vh, 40px); }
+  header { display: flex; align-items: baseline; gap: 1em; padding: .9em 1.2em .6em; border-bottom: 2px solid var(--linje); }
+  header h1 { margin: 0; font-size: 2em; font-weight: 700; line-height: 1.1; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .sted { color: var(--svag); font-size: .9em; }
+  #ur { font-size: 2em; font-variant-numeric: tabular-nums; font-weight: 600; }
+  main { flex: 1; min-height: 0; overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-weight: 500; color: var(--svag); font-size: .75em; text-transform: uppercase; letter-spacing: .06em; padding: .7em 1.6em .4em; }
+  td { padding: .45em 1.6em; border-bottom: 1px solid var(--linje); white-space: nowrap; }
+  tr:nth-child(even) td { background: var(--flade); }
+  td.tid, td.om { font-variant-numeric: tabular-nums; width: 1%; }
+  td.om { text-align: right; color: var(--gul); font-weight: 600; }
+  td.om.nu { color: var(--tekst); }
+  th.om { text-align: right; }
+  td.mod { overflow: hidden; text-overflow: ellipsis; max-width: 0; width: 100%; }
+  .linje { display: inline-block; min-width: 2.4em; padding: .08em .4em; border-radius: .3em; background: var(--gul); color: #1a1a1a;
+    font-weight: 800; text-align: center; }
+  .linje.tog { background: var(--roed); color: #fff; }
+  .tom { padding: 2em 1.6em; color: var(--svag); }
+  footer { display: flex; align-items: center; gap: 1.2em; padding: .7em 1.2em; border-top: 2px solid var(--linje); font-size: .7em; color: var(--svag); }
+  footer p { margin: 0; flex: 1; line-height: 1.4; }
+  footer strong { color: var(--tekst); font-weight: 600; }
+  #qr { display: flex; align-items: center; gap: .8em; color: var(--tekst); text-decoration: none; }
+  #qr img { width: 5.5em; height: 5.5em; background: #fff; padding: .25em; border-radius: .3em; image-rendering: pixelated; }
+  /* Vælg stoppested */
+  .vaelg { max-width: 760px; margin: 0 auto; padding: 1.2em; font-size: 18px; width: 100%; }
+  .vaelg h1 { font-size: 1.7em; margin: .3em 0; }
+  .vaelg p { color: var(--svag); line-height: 1.5; }
+  .vaelg input { width: 100%; font: inherit; padding: .6em .8em; border-radius: .5em; border: 1px solid var(--linje); background: var(--flade); color: var(--tekst); }
+  .vaelg ul { list-style: none; margin: .8em 0; padding: 0; }
+  .vaelg li a { display: flex; justify-content: space-between; gap: 1em; padding: .65em .8em; color: var(--tekst); text-decoration: none; border-bottom: 1px solid var(--linje); }
+  .vaelg li a:hover, .vaelg li a:focus { background: var(--flade); }
+  .vaelg li span { color: var(--svag); }
+  .vaelg a.tilbage { color: var(--svag); }
+  @media (max-width: 600px) { td, th { padding-left: .7em; padding-right: .7em; } footer #qr span { display: none; } }
+</style>
+</head>
+<body>
+<noscript><p class="tom">Afgangstavlen kræver JavaScript.</p></noscript>
+<script src="/lib/qrcode.js"></script>
+<script src="tv.js"></script>
+</body>
+</html>

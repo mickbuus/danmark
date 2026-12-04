@@ -85,7 +85,7 @@ window.levende = window.levende || {};
     centrum = k.center;
   });
   const hentStop = () => fetch(`/live/${by}/stop`).then(r => r.ok ? r.json() : []).then(s => { stoppesteder = s; }).catch(() => {});
-  hentStop(); setInterval(hentStop, 30 * 60 * 1000);
+  const stopKlar = hentStop(); setInterval(hentStop, 30 * 60 * 1000);
   // Seværdigheder (pipeline/steder.py): skilte på tag eller tårn, med tekst og billede fra Wikipedia.
   let steder = [], valgtSted = null, markering = null;
   const stederKlar = fetch('steder.json', { cache: 'no-cache' }).then(r => r.ok ? r.json() : { steder: [] }).then(d => { steder = d.steder; return steder; }).catch(() => []);
@@ -678,9 +678,14 @@ window.levende = window.levende || {};
       li.append(knap); liste.append(li);
     }
     if (!s.afgange.length) liste.append(el('li', 'Ingen flere afgange i dag.', 'tom'));
-    panel.replaceChildren(hoved(titel), liste, el('p', 'Afgange efter køreplanen. Tryk på en afgang for at se ruten.', 'note'));
+    // Afgangstavle på fuld skærm (til en skærm eller tablet) for alle stoppesteder med samme navn.
+    const ider = stoppesteder.filter(o => o.navn === s.navn && o.sted === s.sted).map(o => o.id);
+    const tv = el('a', 'Vis som afgangstavle', 'tvlink'); tv.href = `/tv/?by=${by}&stop=${(ider.length ? ider : [s.id]).join(',')}`;
+    const note = el('p', 'Afgange efter køreplanen. Tryk på en afgang for at se ruten. ', 'note'); note.append(tv);
+    panel.replaceChildren(hoved(titel), liste, note);
     panel.setAttribute('aria-label', `Afgange fra ${s.navn}`);
     panel.dataset.visning = 'stop'; if (levende.naarLuk) levende.naarLuk();
+    if (levende.naarStop) levende.naarStop(s);
     panel.hidden = false;
   }
 
@@ -715,7 +720,7 @@ window.levende = window.levende || {};
 
   // Til udforsk.js (søgning, delbare links, stempelkort).
   Object.assign(window.levende, {
-    stederKlar, steder: () => steder, stoppesteder: () => stoppesteder, visSted, visStop, lukPanel, el, hoved, panel,
+    stederKlar, stopKlar, steder: () => steder, stoppesteder: () => stoppesteder, visSted, visStop, lukPanel, el, hoved, panel,
     marker(x, y) { markering = { x, y, til: performance.now() + 5000 }; },
   });
 

@@ -61,9 +61,10 @@
     viser.viewport.zoomTo(viser.viewport.imageToViewportZoom(z), null, straks);
     viser.viewport.panTo(viser.viewport.imageToViewportCoordinates(x, y), straks);
   }
-  let aabentSted = null, skriv = null;
+  let aabentSted = null, aabentStop = null, skriv = null;
   function adresse() {
     if (aabentSted && !L.panel.hidden && L.panel.dataset.visning === 'sted') return `#sted=${slug(aabentSted.navn)}`;
+    if (aabentStop && !L.panel.hidden && L.panel.dataset.visning === 'stop') return `#stop=${aabentStop.id}`;
     const c = viser.viewport.viewportToImageCoordinates(viser.viewport.getCenter(true));
     const z = viser.viewport.viewportToImageZoom(viser.viewport.getZoom(true));
     return `#x=${Math.round(c.x)}&y=${Math.round(c.y)}&z=${z.toFixed(2)}`;
@@ -71,7 +72,8 @@
   const opdaterAdresse = () => { clearTimeout(skriv); skriv = setTimeout(() => history.replaceState(null, '', adresse()), 400); };
   viser.addHandler('animation-finish', opdaterAdresse);
   L.naarSted = (s, panel) => { aabentSted = s; opdaterAdresse(); udvidStedpanel(s, panel); };
-  L.naarLuk = () => { aabentSted = null; opdaterAdresse(); };
+  L.naarLuk = () => { aabentSted = null; aabentStop = null; opdaterAdresse(); };
+  L.naarStop = s => { aabentStop = s; opdaterAdresse(); };
 
   function visStedPaaKort(s, straks) {
     const z = Math.max(viser.viewport.viewportToImageZoom(viser.viewport.getZoom()), .5);
@@ -79,7 +81,12 @@
   }
   async function laesAdresse() {
     const h = new URLSearchParams(location.hash.slice(1));
-    if (h.get('sted')) { const s = (await L.stederKlar).find(s => slug(s.navn) === h.get('sted')); if (s) visStedPaaKort(s, true); }
+    if (h.get('stop')) {   // fx fra afgangstavlens QR-kode; flere stoppesteder med komma vises samlet
+      await L.stopKlar; const ider = h.get('stop').split(','), s = L.stoppesteder().find(o => o.id === ider[0]);
+      if (s) gaaTil(s.x, s.y, Math.max(viser.viewport.viewportToImageZoom(viser.viewport.getZoom()), .6), true);
+      L.visStop({ id: h.get('stop') });
+    }
+    else if (h.get('sted')) { const s = (await L.stederKlar).find(s => slug(s.navn) === h.get('sted')); if (s) visStedPaaKort(s, true); }
     else if (h.has('x') && h.has('y')) gaaTil(+h.get('x'), +h.get('y'), +h.get('z') || .5, true);
   }
   if (viser.world.getItemCount()) laesAdresse(); else viser.addOnceHandler('open', laesAdresse);
