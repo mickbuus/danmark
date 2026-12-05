@@ -358,6 +358,12 @@ processen `bash.exe` med `nat.sh`). Docker Desktop skulle startes efter genstart
   `out/aalborg-stor/oversigt-foto.jpg`. Mosaikken tager ca. 2 timer med alle celler (mod ~50 min ellers). At se på:
   kridtgraven ved Rørdal står lyst turkis fra fotoet med en kantet vandplet, og fjordkanten yderst mod vest er
   trappet, hvor vandet følger cellerne.
+- **Stoppet 5/12 kl. 01.02** (pænt: `nat.sh` og `tegn-stor` stoppet midt i bid 15, der genoptages med samme
+  kommando; færdige celler springes over): **4.850 af 8.586 celler tegnet**. Rå celler for bid 0-27 er klar.
+  Den almindelige samling til `aalborg-stor` kl. 00.45 blev stoppet og ikke sendt; serveren har dér 18.49-udgaven.
+- **Fra nu af** bruger samlinger af hele Aalborg `mosaik.py --by aalborg-stor --fyld-raa` og sendes til
+  `indbakke/aalborg-stor-foto/` (ikke `aalborg-stor`). `lokal/saml.sh` gør endnu det gamle; ret den, før den bruges
+  igen. Med alle celler tager mosaikken ca. 2 timer.
 
 
 ## Kendte fejl i kortet
